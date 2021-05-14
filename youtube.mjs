@@ -7,13 +7,20 @@ import _ from "lodash";
 import m3u8Parser from "m3u8-parser";
 import fetch from "node-fetch";
 
-async function download({ videoId, sidCookie, outdir }) {
+async function download({
+  videoId,
+  "3psid": tpsid,
+  sid,
+  loginInfo,
+  hsid,
+  outdir,
+}) {
   await fs.mkdir(outdir, { recursive: true });
   const htmlUrl = `https://www.youtube.com/watch?v=${videoId}`;
-  console.log(`[fetch] ${htmlUrl}`);
+  console.log(`Fetching player HTML.`);
   const htmlResp = await fetch(htmlUrl, {
     headers: {
-      Cookie: `__Secure-3PSID=${sidCookie}`,
+      Cookie: `__Secure-3PSID=${tpsid}`,
       "User-Agent":
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0 Safari/605.1.15",
     },
@@ -47,7 +54,7 @@ async function download({ videoId, sidCookie, outdir }) {
       `got unexpected drmFamilies ${JSON.stringify(hlsFormat.drmFamilies)}`
     );
   }
-  console.log(`[fetch] ${hlsFormat.url}`);
+  console.log(`Fetching M3U8 manifest.`);
   const m3u8Resp = await fetch(hlsFormat.url);
   if (!m3u8Resp.ok) {
     throw new Error(`got error ${m3u8Resp.status} for M3U8 response`);
@@ -68,26 +75,46 @@ async function download({ videoId, sidCookie, outdir }) {
       throw new Error(`got different key info per segment`);
     }
   }
-  for (let idx = 0; idx < manifest.segments.length; idx++) {
-    const padded = String(idx).padStart(6, "0");
-    const url = manifest.segments[idx].uri;
-    console.log(`[fetch] ${url}`);
-    const resp = await fetch(url);
-    if (!resp.ok) {
-      throw new Error(`got error ${resp.status} for TS response`);
-    }
-    const ts = await resp.arrayBuffer();
-    await fs.writeFile(`${outdir}/seg${padded}.ts`, new Buffer(ts));
+  if (keyInfo.method !== "SAMPLE-AES") {
+    throw new Error(`got unexpected key method ${keyInfo.method}`);
   }
+  const keyUrl = keyInfo.uri.replace("skd://", "https://");
+  console.log(`Fetching FPS key.`);
+  const fpsKeyResp = await fetch(keyUrl, {
+    method: "POST",
+    headers: {
+      Cookie: `SID=${sid}; LOGIN_INFO=${loginInfo}; HSID=${hsid}`,
+    },
+    body: "fixme",
+  });
+  if (!fpsKeyResp.ok) {
+    throw new Error(`got error ${fpsKeyResp.status} for FPS key response`);
+  }
+  const fpsKeyRaw = await fpsKeyResp.text();
+  await fs.writeFile(`${outdir}/fps.raw`, fpsKeyRaw);
+  const fpsKeyLines = fpsKeyRaw.trim().split("\n");
+  const fpsKey = fpsKeyLines[fpsKeyLines.length - 1];
+  await fs.writeFile(`${outdir}/fps.key`, fpsKey + "\n");
+  // for (let idx = 0; idx < manifest.segments.length; idx++) {
+  //   const padded = String(idx).padStart(6, "0");
+  //   const url = manifest.segments[idx].uri;
+  //   console.log(`Fetching TS segment ${idx + 1} of ${manifest.segments.length}.`);
+  //   const resp = await fetch(url);
+  //   if (!resp.ok) {
+  //     throw new Error(`got error ${resp.status} for TS response`);
+  //   }
+  //   const ts = await resp.arrayBuffer();
+  //   await fs.writeFile(`${outdir}/seg${padded}.ts`, new Buffer(ts));
+  // }
 }
 
 async function main() {
   const program = new Command();
   program.requiredOption("--video-id <id>", "video ID from URL");
-  program.requiredOption(
-    "--sid-cookie <cookie>",
-    "value of __Secure-3PSID cookie"
-  );
+  program.requiredOption("--3psid <cookie>", "value of __Secure-3PSID cookie");
+  program.requiredOption("--sid <cookie>", "value of SID cookie");
+  program.requiredOption("--login-info <cookie>", "value of LOGIN_INFO cookie");
+  program.requiredOption("--hsid <cookie>", "value of HSID cookie");
   program.requiredOption("--outdir <dir>", "directory to save files");
   program.parse(process.argv);
   const opts = program.opts();
