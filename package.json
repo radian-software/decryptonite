@@ -1,0 +1,10 @@
+{
+  "name": "decryptonite",
+  "version": "0.1.0",
+  "description": "Decryptonite",
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "commander": "^7.2.0"
+  }
+}
