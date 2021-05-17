@@ -19,4 +19,19 @@ document.getElementById("form").addEventListener("submit", (event) => {
       expires: 1000 * 365,
     });
   }
+  const submitButton = document.getElementById("button-submit");
+  submitButton.disabled = true;
+  submitButton.innerText = "Running...";
+  main()
+    .then(() => {
+      submitButton.innerText = "Success!";
+    })
+    .catch((err) => {
+      console.error(err);
+      submitButton.innerText = "Failed.";
+    });
 });
+
+async function main() {
+  //
+}
