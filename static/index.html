@@ -8,6 +8,12 @@
       integrity="sha384-+0n0xVW2eSR5OomGNYDnhzAbDsOXxcvSN1TPprVMTNDbiYZCxYbOOl7+AMvyTG2x"
       crossorigin="anonymous"
     />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/video.js/7.12.1/video-js.css"
+      integrity="sha512-jd+rfANBfD67+v9COsKnRhJUv3U/mHSeoIyGk4DClisbFMs/ydzVsHRuPYP5BXVCxkHTALG4o5lBHdtCqVegBA=="
+      crossorigin="anonymous"
+    />
     <style>
       body {
         display: flex;
@@ -62,20 +68,31 @@
           Submit
         </button>
       </form>
+      <video-js id="video"></video-js>
     </main>
     <script
-      src="https://cdnjs.cloudflare.com/ajax/libs/js-cookie/2.2.1/js.cookie.min.js"
-      integrity="sha512-Meww2sXqNHxI1+5Dyh/9KAtvI9RZSA4c1K2k5iL02oiPO/RH3Q30L3M1albtqMg50u4gRTYdV4EXOQqXEI336A=="
+      src="https://cdnjs.cloudflare.com/ajax/libs/js-cookie/2.2.1/js.cookie.js"
+      integrity="sha512-JjYSgzqo9K0IeYGEslMRYE8aO9tq7Ky3EQNmEVkAe6Cp14AwlJMLMnb0fpgEkr3YxJ8ghQiriOvZwIdRZieGIQ=="
       crossorigin="anonymous"
     ></script>
     <script
-      src="https://cdnjs.cloudflare.com/ajax/libs/m3u8-parser/4.6.0/m3u8-parser.min.js"
-      integrity="sha512-rczJ4r/3RZt7LADI83Eiv/4Qng4jeTPg6G5hwuvdMd6kE7VUp9Qi51MxgRig/ZprZ1NEBvqWgAwDmWodwcgNQA=="
+      src="https://cdnjs.cloudflare.com/ajax/libs/m3u8-parser/4.6.0/m3u8-parser.js"
+      integrity="sha512-lsALBNiophztwV91gDREmwZGesNhUp17FY1jT7Ly+qTn8Da8ppIUMBLPlvnyNrRWxtq9fo9vB0Xrd8MeMGjt0A=="
       crossorigin="anonymous"
     ></script>
     <script
-      src="https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.17.21/lodash.min.js"
-      integrity="sha512-WFN04846sdKMIP5LKNphMaWzU7YpMyCU245etK3g/2ARYbPK9Ub18eG+ljU96qKRCWh+quCY7yefSmlkQw1ANQ=="
+      src="https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.17.21/lodash.js"
+      integrity="sha512-2iwCHjuj+PmdCyvb88rMOch0UcKQxVHi/gsAml1fN3eg82IDaO/cdzzeXX4iF2VzIIes7pODE1/G0ts3QBwslA=="
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdnjs.cloudflare.com/ajax/libs/video.js/7.12.1/video.js"
+      integrity="sha512-kCA/H8RCrtmiYyPxBywdIMY7PF1hzyvgXEuymbbU9E22QW54T3nbvc+aKsafjIRVXZM+9ZHZggOkf1XlxPUB1w=="
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://unpkg.com/videojs-contrib-eme@3.8.0/dist/videojs-contrib-eme.js"
+      integrity="sha384-BssTmn7PYVeMeobcyXikpxdstvS9haTOFWCE+Q4p5X8t1NfUAXXOmRazpo3R9z01"
       crossorigin="anonymous"
     ></script>
     <script src="./web.js"></script>

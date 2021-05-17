@@ -30,14 +30,10 @@ document.getElementById("form").addEventListener("submit", (event) => {
   submitButton.innerText = "Running...";
   main(params, (text) => {
     submitButton.innerText = text;
-  })
-    .then(() => {
-      submitButton.innerText = "Success!";
-    })
-    .catch((err) => {
-      console.error(err);
-      submitButton.innerText = "Failed.";
-    });
+  }).catch((err) => {
+    console.error(err);
+    submitButton.innerText = "Failed.";
+  });
 });
 
 async function proxyFetch(url, opts) {
@@ -110,18 +106,40 @@ async function main(params, log) {
     throw new Error(`got unexpected key method ${keyInfo.method}`);
   }
   const keyUrl = keyInfo.uri.replace("skd://", "https://");
-  log(`Fetching FPS key...`);
-  const fpsKeyResp = await proxyFetch(keyUrl, {
-    method: "POST",
-    headers: {
-      Cookie: `SID=${params.sid}; LOGIN_INFO=${params.loginInfo}; HSID=${params.hsid}`,
+  log(`Initializing player...`);
+  const player = videojs("video");
+  player.eme();
+  player.src({
+    src: `data:application/x-mpegurl;charset=utf-8,${encodeURIComponent(m3u8)}`,
+    type: `application/x-mpegurl`,
+    keySystems: {
+      "com.apple.fps.1_0": {
+        getCertificate: (emeOptions, callback) => {
+          callback(null, fairplayCert);
+        },
+        getContentId: (emeOptions, initData) => {
+          return keyInfo.uri;
+        },
+        getLicense: async (emeOptions, contentId, keyMessage, callback) => {
+          try {
+            log(`Fetching FPS key...`);
+            const resp = await proxyFetch(keyUrl, {
+              method: "POST",
+              headers: {
+                Cookie: `SID=${params.sid}; LOGIN_INFO=${params.loginInfo}; HSID=${params.hsid}`,
+              },
+              body: keyMessage,
+            });
+            if (!resp.ok) {
+              throw new Error(`got error ${resp.status} for FPS key response`);
+            }
+            const data = await resp.arrayBuffer();
+            callback(null, data);
+          } catch (err) {
+            callback(err);
+          }
+        },
+      },
     },
-    body: "fixme",
   });
-  if (!fpsKeyResp.ok) {
-    throw new Error(`got error ${fpsKeyResp.status} for FPS key response`);
-  }
-  const fpsKeyRaw = await fpsKeyResp.text();
-  const fpsKeyLines = fpsKeyRaw.trim().split("\n");
-  const fpsKey = fpsKeyLines[fpsKeyLines.length - 1];
 }
