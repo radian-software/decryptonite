@@ -70,6 +70,15 @@ function hexToUint16Array(hex) {
   return arr;
 }
 
+function base64ToArrayBuffer(b64) {
+  const str = atob(b64);
+  const buf = new Uint8Array(str.length);
+  for (let i = 0; i < str.length; i++) {
+    buf[i] = str.charCodeAt(i);
+  }
+  return buf.buffer;
+}
+
 async function main(params, log) {
   const htmlUrl = `https://www.youtube.com/watch?v=${params.videoId}`;
   log(`Fetching player HTML...`);
@@ -153,9 +162,11 @@ async function main(params, log) {
             if (!resp.ok) {
               throw new Error(`got error ${resp.status} for FPS key response`);
             }
-            const data = await resp.arrayBuffer();
+            const data = await resp.text();
+            const lines = data.trim().split("\n");
+            const message = base64ToArrayBuffer(lines[lines.length - 1]);
             log(`Starting playback...`);
-            callback(null, data);
+            callback(null, message);
           } catch (err) {
             callback(err);
           }
