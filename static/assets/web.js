@@ -1,0 +1,127 @@
+"use strict";
+
+const fields = {
+  videoId: "input-video-id",
+  tpsid: "input-3psid",
+  sid: "input-sid",
+  loginInfo: "input-login-info",
+  hsid: "input-hsid",
+};
+
+for (const [param, eltId] of Object.entries(fields)) {
+  document.getElementById(eltId).value = Cookies.get(param) || "";
+}
+
+document.getElementById("form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  for (const [param, eltId] of Object.entries(fields)) {
+    Cookies.set(param, document.getElementById(eltId).value, {
+      expires: 1000 * 365,
+    });
+  }
+  const params = Object.fromEntries(
+    Object.entries(fields).map(([param, eltId]) => [
+      param,
+      document.getElementById(eltId).value,
+    ])
+  );
+  const submitButton = document.getElementById("button-submit");
+  submitButton.disabled = true;
+  submitButton.innerText = "Running...";
+  main(params, (text) => {
+    submitButton.innerText = text;
+  })
+    .then(() => {
+      submitButton.innerText = "Success!";
+    })
+    .catch((err) => {
+      console.error(err);
+      submitButton.innerText = "Failed.";
+    });
+});
+
+async function proxyFetch(url, opts) {
+  return await fetch("/proxy", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ url, opts }),
+  });
+}
+
+function urlDecodeBase64(data) {
+  const table = { "-": "+", _: "/" };
+  return data.replace(/[-_]/g, (c) => table[c]);
+}
+
+async function main(params, log) {
+  const htmlUrl = `https://www.youtube.com/watch?v=${params.videoId}`;
+  log(`Fetching player HTML...`);
+  const htmlResp = await proxyFetch(htmlUrl, {
+    headers: {
+      Cookie: `__Secure-3PSID=${params.tpsid}`,
+      "User-Agent":
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0 Safari/605.1.15",
+    },
+  });
+  if (!htmlResp.ok) {
+    throw new Error(`got error ${htmlResp.status} for HTML response`);
+  }
+  const html = await htmlResp.text();
+  const playerConfig = JSON.parse(
+    html.match(
+      /<body.*?<script.*?ytInitialPlayerResponse = (\{.*?\});.*?<\/script/
+    )[1]
+  );
+  const hlsFormat = _.maxBy(
+    playerConfig.streamingData.hlsFormats.filter(
+      ({ width, height }) => width && height
+    ),
+    ({ width, height }) => width * height
+  );
+  if (!_.isEqual(hlsFormat.drmFamilies, ["FAIRPLAY"])) {
+    throw new Error(
+      `got unexpected drmFamilies ${JSON.stringify(hlsFormat.drmFamilies)}`
+    );
+  }
+  console.log(playerConfig.playerConfig.fairPlayConfig.certificate);
+  const fairplayCert = Uint8Array.from(
+    atob(urlDecodeBase64(playerConfig.playerConfig.fairPlayConfig.certificate)),
+    (c) => c.charCodeAt(0)
+  );
+  log(`Fetching M3U8 manifest...`);
+  const m3u8Resp = await proxyFetch(hlsFormat.url);
+  if (!m3u8Resp.ok) {
+    throw new Error(`got error ${m3u8Resp.status} for M3U8 response`);
+  }
+  const m3u8 = await m3u8Resp.text();
+  const parser = new m3u8Parser.Parser();
+  parser.push(m3u8);
+  parser.end();
+  const manifest = parser.manifest;
+  const keyInfo = manifest.segments[0].key;
+  for (const segment of manifest.segments) {
+    if (!_.isEqual(segment.key, keyInfo)) {
+      throw new Error(`got different key info per segment`);
+    }
+  }
+  if (keyInfo.method !== "SAMPLE-AES") {
+    throw new Error(`got unexpected key method ${keyInfo.method}`);
+  }
+  const keyUrl = keyInfo.uri.replace("skd://", "https://");
+  log(`Fetching FPS key...`);
+  const fpsKeyResp = await proxyFetch(keyUrl, {
+    method: "POST",
+    headers: {
+      Cookie: `SID=${params.sid}; LOGIN_INFO=${params.loginInfo}; HSID=${params.hsid}`,
+    },
+    body: "fixme",
+  });
+  if (!fpsKeyResp.ok) {
+    throw new Error(`got error ${fpsKeyResp.status} for FPS key response`);
+  }
+  const fpsKeyRaw = await fpsKeyResp.text();
+  const fpsKeyLines = fpsKeyRaw.trim().split("\n");
+  const fpsKey = fpsKeyLines[fpsKeyLines.length - 1];
+}
