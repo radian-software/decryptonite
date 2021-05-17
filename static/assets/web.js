@@ -51,6 +51,24 @@ function urlDecodeBase64(data) {
   return data.replace(/[-_]/g, (c) => table[c]);
 }
 
+// https://stackoverflow.com/a/9458996
+function arrayBufferToBase64(buffer) {
+  var binary = "";
+  var bytes = new Uint8Array(buffer);
+  var len = bytes.byteLength;
+  for (var i = 0; i < len; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return window.btoa(binary);
+}
+
+const origHandleWebKitNeedKeyEvent = videojsContribEme.handleWebKitNeedKeyEvent;
+
+videojsContribEme.handleWebKitNeedKeyEvent = (event, options, eventBus) => {
+  console.log("monkeypatched!");
+  origHandleWebKitNeedKeyEvent(null, options, eventBus);
+};
+
 async function main(params, log) {
   const htmlUrl = `https://www.youtube.com/watch?v=${params.videoId}`;
   log(`Fetching player HTML...`);
@@ -81,7 +99,6 @@ async function main(params, log) {
       `got unexpected drmFamilies ${JSON.stringify(hlsFormat.drmFamilies)}`
     );
   }
-  console.log(playerConfig.playerConfig.fairPlayConfig.certificate);
   const fairplayCert = Uint8Array.from(
     atob(urlDecodeBase64(playerConfig.playerConfig.fairPlayConfig.certificate)),
     (c) => c.charCodeAt(0)
@@ -115,20 +132,24 @@ async function main(params, log) {
     keySystems: {
       "com.apple.fps.1_0": {
         getCertificate: (emeOptions, callback) => {
+          console.log("are we getting the certificate");
           callback(null, fairplayCert);
         },
         getContentId: (emeOptions, initData) => {
+          console.log("are we getting the content id");
           return keyInfo.uri;
         },
         getLicense: async (emeOptions, contentId, keyMessage, callback) => {
+          console.log("are we getting the license");
           try {
             log(`Fetching FPS key...`);
             const resp = await proxyFetch(keyUrl, {
               method: "POST",
               headers: {
                 Cookie: `SID=${params.sid}; LOGIN_INFO=${params.loginInfo}; HSID=${params.hsid}`,
+                "Content-Type": "application/x-www-form-urlencoded",
               },
-              body: keyMessage,
+              body: arrayBufferToBase64(keyMessage.buffer),
             });
             if (!resp.ok) {
               throw new Error(`got error ${resp.status} for FPS key response`);
