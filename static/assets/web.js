@@ -62,13 +62,6 @@ function arrayBufferToBase64(buffer) {
   return window.btoa(binary);
 }
 
-const origHandleWebKitNeedKeyEvent = videojsContribEme.handleWebKitNeedKeyEvent;
-
-videojsContribEme.handleWebKitNeedKeyEvent = (event, options, eventBus) => {
-  console.log("monkeypatched!");
-  origHandleWebKitNeedKeyEvent(null, options, eventBus);
-};
-
 async function main(params, log) {
   const htmlUrl = `https://www.youtube.com/watch?v=${params.videoId}`;
   log(`Fetching player HTML...`);
@@ -132,15 +125,12 @@ async function main(params, log) {
     keySystems: {
       "com.apple.fps.1_0": {
         getCertificate: (emeOptions, callback) => {
-          console.log("are we getting the certificate");
           callback(null, fairplayCert);
         },
         getContentId: (emeOptions, initData) => {
-          console.log("are we getting the content id");
           return keyInfo.uri;
         },
         getLicense: async (emeOptions, contentId, keyMessage, callback) => {
-          console.log("are we getting the license");
           try {
             log(`Fetching FPS key...`);
             const resp = await proxyFetch(keyUrl, {
