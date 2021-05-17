@@ -62,6 +62,14 @@ function arrayBufferToBase64(buffer) {
   return window.btoa(binary);
 }
 
+function hexToUint16Array(hex) {
+  const arr = new Uint16Array(hex.length / 2);
+  for (let i = 0; i < hex.length / 2; i++) {
+    arr[i] = parseInt(hex.substr(i * 2, 2), 16);
+  }
+  return arr;
+}
+
 async function main(params, log) {
   const htmlUrl = `https://www.youtube.com/watch?v=${params.videoId}`;
   log(`Fetching player HTML...`);
@@ -116,6 +124,7 @@ async function main(params, log) {
     throw new Error(`got unexpected key method ${keyInfo.method}`);
   }
   const keyUrl = keyInfo.uri.replace("skd://", "https://");
+  const contentId = keyInfo.uri.match(/ek=([0-9a-f]+)/)[1];
   log(`Initializing player...`);
   const player = videojs("video");
   player.eme();
@@ -128,7 +137,7 @@ async function main(params, log) {
           callback(null, fairplayCert);
         },
         getContentId: (emeOptions, initData) => {
-          return keyInfo.uri;
+          return hexToUint16Array(contentId);
         },
         getLicense: async (emeOptions, contentId, keyMessage, callback) => {
           try {
@@ -145,6 +154,7 @@ async function main(params, log) {
               throw new Error(`got error ${resp.status} for FPS key response`);
             }
             const data = await resp.arrayBuffer();
+            log(`Starting playback...`);
             callback(null, data);
           } catch (err) {
             callback(err);
