@@ -174,4 +174,9 @@ async function main(params, log) {
       },
     },
   });
+  player.on("canplay", () => {
+    player.controls(true);
+    player.play();
+    log("Success!");
+  });
 }
