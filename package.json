@@ -10,5 +10,8 @@
     "lodash": "^4.17.21",
     "m3u8-parser": "^4.6.0",
     "node-fetch": "^2.6.1"
+  },
+  "scripts": {
+    "start": "node server.mjs"
   }
 }
