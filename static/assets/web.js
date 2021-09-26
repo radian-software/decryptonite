@@ -80,14 +80,23 @@ function base64ToArrayBuffer(b64) {
   return buf.buffer;
 }
 
+const userAgents = {
+  fairplay:
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0 Safari/605.1.15",
+  widevine:
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.61 Safari/537.36",
+};
+
 async function main(params, log) {
+  if (!["fairplay", "widevine"].includes(params.drmScheme)) {
+    throw new Error(`no DRM scheme selected`);
+  }
   const htmlUrl = `https://www.youtube.com/watch?v=${params.videoId}`;
   log(`Fetching player HTML...`);
   const htmlResp = await proxyFetch(htmlUrl, {
     headers: {
       Cookie: `__Secure-3PSID=${params.tpsid}`,
-      "User-Agent":
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0 Safari/605.1.15",
+      "User-Agent": userAgents[params.drmScheme],
     },
   });
   if (!htmlResp.ok) {
