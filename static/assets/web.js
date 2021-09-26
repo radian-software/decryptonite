@@ -1,6 +1,7 @@
 "use strict";
 
 const fields = {
+  drmScheme: "select-drm-scheme",
   videoId: "input-video-id",
   tpsid: "input-3psid",
   sid: "input-sid",

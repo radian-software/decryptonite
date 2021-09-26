@@ -32,6 +32,15 @@
     <main>
       <form id="form">
         <div class="mb-3">
+          <label for="select-drm-scheme" class="form-label">DRM scheme</label>
+          <select id="select-drm-scheme" class="form-select">
+            <option selected>(none)</option>
+            <option value="fairplay">FairPlay (Apple)</option>
+            <option value="widevine">Widevine (Google)</option>
+            <option value="playready">PlayReady (Microsoft)</option>
+          </select>
+        </div>
+        <div class="mb-3">
           <label for="input-video-id" class="form-label">Video ID</label>
           <input id="input-video-id" class="form-control" />
         </div>
