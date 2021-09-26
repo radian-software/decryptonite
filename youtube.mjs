@@ -7,54 +7,6 @@ import _ from "lodash";
 import m3u8Parser from "m3u8-parser";
 import fetch from "node-fetch";
 
-// Mystery functions extracted from base.js
-
-var Bf;
-var xf = {};
-
-export function wf() {
-  if (!Bf) {
-    Bf = {};
-    for (
-      var a =
-          "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".split(
-            ""
-          ),
-        b = ["+/=", "+/", "-_=", "-_.", "-_"],
-        c = 0;
-      5 > c;
-      c++
-    ) {
-      var d = a.concat(b[c].split(""));
-      xf[c] = d;
-      for (var e = 0; e < d.length; e++) {
-        var f = d[e];
-        void 0 === Bf[f] && (Bf[f] = e);
-      }
-    }
-  }
-}
-
-export function yf(a, b) {
-  void 0 === b && (b = 0);
-  wf();
-  b = xf[b];
-  for (var c = [], d = 0; d < a.length; d += 3) {
-    var e = a[d],
-      f = d + 1 < a.length,
-      h = f ? a[d + 1] : 0,
-      l = d + 2 < a.length,
-      m = l ? a[d + 2] : 0,
-      n = e >> 2;
-    e = ((e & 3) << 4) | (h >> 4);
-    h = ((h & 15) << 2) | (m >> 6);
-    m &= 63;
-    l || ((m = 64), f || (h = 64));
-    c.push(b[n], b[e], b[h] || "", b[m] || "");
-  }
-  return c.join("");
-}
-
 async function download({
   videoId,
   "3psid": tpsid,
