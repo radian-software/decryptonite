@@ -4,6 +4,7 @@ const fields = {
   drmScheme: "select-drm-scheme",
   videoId: "input-video-id",
   tpsid: "input-3psid",
+  sapisid: "input-sapisid",
   sid: "input-sid",
   loginInfo: "input-login-info",
   hsid: "input-hsid",
@@ -91,6 +92,14 @@ const obfuscated_uy = function () {
       )
     );
   return b.join("");
+};
+
+const obfuscated_vy = function () {
+  return Array.prototype.map
+    .call(obfuscated_ty(16), function (a) {
+      return (a & 15).toString(16);
+    })
+    .join("");
 };
 
 async function proxyFetch(url, opts) {
@@ -186,6 +195,7 @@ async function main(params, log) {
     )[1]
   );
   const ytConfig = JSON.parse(html.match(/ytcfg\.set\((\{.*?\})\);/)[1]);
+  let player;
   switch (params.drmScheme) {
     case "fairplay":
       const hlsFormat = _.maxBy(
@@ -214,6 +224,7 @@ async function main(params, log) {
       const parser = new m3u8Parser.Parser();
       parser.push(m3u8);
       parser.end();
+      console.log(m3u8);
       const manifest = parser.manifest;
       const keyInfo = manifest.segments[0].key;
       for (const segment of manifest.segments) {
@@ -227,7 +238,7 @@ async function main(params, log) {
       const keyUrl = keyInfo.uri.replace("skd://", "https://");
       const contentId = keyInfo.uri.match(/ek=([0-9a-f]+)/)[1];
       log(`Initializing player...`);
-      const player = videojs("video");
+      player = videojs("video");
       player.eme();
       player.src({
         src: `data:application/x-mpegurl;charset=utf-8,${encodeURIComponent(
@@ -295,7 +306,7 @@ async function main(params, log) {
       const signatureCipher = parseQueryString(adaptiveFormat.signatureCipher);
       console.log(signatureCipher);
       const scUrl = new URL(signatureCipher.url);
-      const streamBaseParams = parseQueryString(scUrl.search);
+      const streamProvidedParams = parseQueryString(scUrl.search);
       const widevineCert = Uint8Array.from(
         atob(
           urlDecodeBase64(
@@ -305,25 +316,131 @@ async function main(params, log) {
         (c) => c.charCodeAt(0)
       );
       console.log(widevineCert);
-      const streamParams = {
-        ...streamBaseParams,
+      const clientPlayerNonce = obfuscated_uy();
+      const streamBaseParams = {
+        ...streamProvidedParams,
         alr: "yes",
-        cpn: obfuscated_uy(),
+        cpn: clientPlayerNonce,
         cver: ytConfig.INNERTUBE_CLIENT_VERSION,
-        // Next three parameters must be adjusted per frame
-        range: "0-710221",
-        rbuf: "0",
-        rn: "1",
         sig: obfuscated_dka(signatureCipher.s),
       };
-      delete streamParams.beids;
-      delete streamParams.s;
-      delete streamParams.sp;
-      delete streamParams.url;
-      console.log(streamParams);
-      const streamBaseUrl = scUrl.origin + scUrl.pathname;
-      const streamUrl = streamBaseUrl + "?" + formatQueryString(streamParams);
+      delete streamBaseParams.beids;
+      delete streamBaseParams.s;
+      delete streamBaseParams.sp;
+      delete streamBaseParams.url;
+      console.log(streamBaseParams);
+      const durationSeconds = parseFloat(streamBaseParams.dur);
+      const durationPositions = parseInt(streamBaseParams.clen);
+      const positionsPerSecond = durationPositions / durationSeconds;
+      const secondsPerFrame = 10.0;
+      const positionsPerFrame = secondsPerFrame * positionsPerSecond;
+      const numFrames = Math.ceil(durationPositions / positionsPerFrame);
+      const m3u8 = `#EXTM3U
+#EXT-X-VERSION:5
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-TARGETDURATION:${Math.ceil(secondsPerFrame + 0.5)}
+#EXT-X-KEY:KEYFORMAT="widevine",KEYFORMATVERSIONS="1",METHOD=SAMPLE-AES,URI=""`;
+      let rn = 1;
+      let rangeOffset = 0;
+      while (true) {
+        const frameParams = {
+          ...streamBaseParams,
+          range: `${rangeOffset}-${rangeOffset + positionsPerFrame}`,
+          rbuf: "0",
+          rn: `${rn}`,
+        };
+        const frameBaseUrl = scUrl.origin + scUrl.pathname;
+        const frameUrl = frameBaseUrl + "?" + formatQueryString(frameParams);
+        frameUrls.push(frameUrl);
+        m3u8 += `
+#EXTINF:${secondsPerFrame}
+${frameUrl}`;
+        rn += 1;
+        rangeOffset += positionsPerFrame;
+      }
       console.log(streamUrl);
+      log(`Initializing player...`);
+      player = videojs("video");
+      player.eme();
+      player.src({
+        src: `data:application/x-mpegurl;charset=utf-8,${encodeURIComponent(
+          m3u8
+        )}`,
+        type: `application/x-mpegurl`,
+        keySystems: {
+          widevine: {
+            getCertificate: (emeOptions, callback) => {
+              callback(null, widevineCert);
+            },
+            getContentId: (emeOptions, initData) => {
+              return hexToUint16Array(contentId); // FIXME get this from somewhere
+            },
+            getLicense: async (emeOptions, contentId, keyMessage, callback) => {
+              try {
+                log(`Fetching Widevine license...`);
+                const resp = await proxyFetch(
+                  "https://www.youtube.com/youtubei/v1/player/get_drm_license",
+                  {
+                    headers: {
+                      Authorization: `SAPISIDHASH ${sapisidhash}`, // FIXME what is this?
+                      Origin: "https://www.youtube.com",
+                      Cookie: `__Secure-3PSID=${params.tpsid}; __Secure-3PAPISID=${params.sapisid}`,
+                      Cookie: `SID=${params.sid}; LOGIN_INFO=${params.loginInfo}; HSID=${params.hsid}`,
+                      "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                      key: ytConfig.INNERTUBE_API_KEY, // FIXME what is this?
+                      context: {
+                        client: {
+                          hl: "en",
+                          gl: "US",
+                          clientName: "WEB",
+                          clientVersion: ytConfig.INNERTUBE_CLIENT_VERSION,
+                          userAgent: userAgents.widevine,
+                          screenDensityFloat: "2",
+                          mainAppWebInfo: {
+                            webDisplayMode: "WEB_DISPLAY_MODE_BROWSER",
+                          },
+                          connectionType: "CONN_CELLULAR_4G",
+                          browserName: "Chrome",
+                          browserVersion: "94.0.4606.61",
+                          osName: "X11",
+                          platform: "DESKTOP",
+                        },
+                        user: {},
+                        request: {},
+                      },
+                      drmSystem: "DRM_SYSTEM_WIDEVINE",
+                      videoId: params.videoId,
+                      cpn: clientPlayerNonce,
+                      sessionId: obfuscated_vy(),
+                      licenseRequest: arrayBufferToBase64(keyMessage),
+                      drmParams: playerConfig.streamingData.drmParams,
+                      drmVideoFeature: "DRM_VIDEO_FEATURE_SDR",
+                    }),
+                  }
+                );
+                if (!resp.ok) {
+                  throw new Error(
+                    `got error ${resp.status} for Widevine license response`
+                  );
+                }
+                const data = await resp.json();
+                const message = base64ToArrayBuffer(data.license);
+                log(`Starting playback...`);
+                callback(null, message);
+              } catch (err) {
+                callback(err);
+              }
+            },
+          },
+        },
+      });
+      player.on("canplay", () => {
+        player.controls(true);
+        player.play();
+        log("Success!");
+      });
       break;
   }
 }
