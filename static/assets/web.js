@@ -341,7 +341,7 @@ async function main(params, log) {
 #EXT-X-MEDIA-SEQUENCE:0
 #EXT-X-PLAYLIST-TYPE:VOD
 #EXT-X-INDEPENDENT-SEGMENTS
-#EXT-X-KEY:KEYFORMAT="com.widevine.alpha",KEYFORMATVERSIONS="1",METHOD=SAMPLE-AES,URI=""`;
+#EXT-X-KEY:KEYFORMAT="com.widevine.alpha",KEYFORMATVERSIONS="1",METHOD=SAMPLE-AES,URI="https://example.com/"`;
       let rn = 1;
       let byteOffset = 0;
       for (let i = 0; i < numFrames; i++) {
@@ -388,16 +388,7 @@ ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
               console.error("GETTING CERTIFICATE");
               callback(null, widevineCert);
             },
-            getContentId: (_emeOptions, _initData) => {
-              console.error("GETTING CONTENT ID");
-              return hexToUint16Array(params.videoId); // FIXME get this from somewhere
-            },
-            getLicense: async (
-              _emeOptions,
-              _contentId,
-              keyMessage,
-              callback
-            ) => {
+            getLicense: async (_emeOptions, keyMessage, callback) => {
               try {
                 console.error("GETTING LICENSE");
                 log(`Fetching Widevine license...`);
