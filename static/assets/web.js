@@ -195,7 +195,7 @@ async function main(params, log) {
     )[1]
   );
   const ytConfig = JSON.parse(html.match(/ytcfg\.set\((\{.*?\})\);/)[1]);
-  let player;
+  let player, m3u8;
   switch (params.drmScheme) {
     case "fairplay":
       const hlsFormat = _.maxBy(
@@ -220,7 +220,7 @@ async function main(params, log) {
       if (!m3u8Resp.ok) {
         throw new Error(`got error ${m3u8Resp.status} for M3U8 response`);
       }
-      const m3u8 = await m3u8Resp.text();
+      m3u8 = await m3u8Resp.text();
       const parser = new m3u8Parser.Parser();
       parser.push(m3u8);
       parser.end();
@@ -247,13 +247,18 @@ async function main(params, log) {
         type: `application/x-mpegurl`,
         keySystems: {
           "com.apple.fps.1_0": {
-            getCertificate: (emeOptions, callback) => {
+            getCertificate: (_emeOptions, callback) => {
               callback(null, fairplayCert);
             },
-            getContentId: (emeOptions, initData) => {
+            getContentId: (_emeOptions, _initData) => {
               return hexToUint16Array(contentId);
             },
-            getLicense: async (emeOptions, contentId, keyMessage, callback) => {
+            getLicense: async (
+              _emeOptions,
+              _contentId,
+              keyMessage,
+              callback
+            ) => {
               try {
                 log(`Fetching FPS key...`);
                 const resp = await proxyFetch(keyUrl, {
@@ -280,11 +285,6 @@ async function main(params, log) {
             },
           },
         },
-      });
-      player.on("canplay", () => {
-        player.controls(true);
-        player.play();
-        log("Success!");
       });
       break;
     case "widevine":
@@ -335,30 +335,30 @@ async function main(params, log) {
       const secondsPerFrame = 10.0;
       const positionsPerFrame = secondsPerFrame * positionsPerSecond;
       const numFrames = Math.ceil(durationPositions / positionsPerFrame);
-      const m3u8 = `#EXTM3U
+      m3u8 = `#EXTM3U
 #EXT-X-VERSION:5
 #EXT-X-PLAYLIST-TYPE:VOD
 #EXT-X-TARGETDURATION:${Math.ceil(secondsPerFrame + 0.5)}
-#EXT-X-KEY:KEYFORMAT="widevine",KEYFORMATVERSIONS="1",METHOD=SAMPLE-AES,URI=""`;
+#EXT-X-KEY:KEYFORMAT="com.widevine.alpha",KEYFORMATVERSIONS="1",METHOD=SAMPLE-AES,URI=""`;
       let rn = 1;
       let rangeOffset = 0;
-      while (true) {
+      for (let i = 0; i < numFrames; i++) {
         const frameParams = {
           ...streamBaseParams,
-          range: `${rangeOffset}-${rangeOffset + positionsPerFrame}`,
+          range: `${rangeOffset}-${
+            Math.min(rangeOffset + positionsPerFrame, numFrames) - 1
+          }`,
           rbuf: "0",
           rn: `${rn}`,
         };
         const frameBaseUrl = scUrl.origin + scUrl.pathname;
         const frameUrl = frameBaseUrl + "?" + formatQueryString(frameParams);
-        frameUrls.push(frameUrl);
         m3u8 += `
 #EXTINF:${secondsPerFrame}
 ${frameUrl}`;
         rn += 1;
         rangeOffset += positionsPerFrame;
       }
-      console.log(streamUrl);
       log(`Initializing player...`);
       player = videojs("video");
       player.eme();
@@ -368,14 +368,19 @@ ${frameUrl}`;
         )}`,
         type: `application/x-mpegurl`,
         keySystems: {
-          widevine: {
-            getCertificate: (emeOptions, callback) => {
+          "com.widevine.alpha": {
+            getCertificate: (_emeOptions, callback) => {
               callback(null, widevineCert);
             },
-            getContentId: (emeOptions, initData) => {
-              return hexToUint16Array(contentId); // FIXME get this from somewhere
+            getContentId: (_emeOptions, _initData) => {
+              return hexToUint16Array(params.videoId); // FIXME get this from somewhere
             },
-            getLicense: async (emeOptions, contentId, keyMessage, callback) => {
+            getLicense: async (
+              _emeOptions,
+              _contentId,
+              keyMessage,
+              callback
+            ) => {
               try {
                 log(`Fetching Widevine license...`);
                 const resp = await proxyFetch(
@@ -436,11 +441,13 @@ ${frameUrl}`;
           },
         },
       });
-      player.on("canplay", () => {
-        player.controls(true);
-        player.play();
-        log("Success!");
-      });
       break;
+    default:
+      throw new Error(`unexpected DRM scheme ${params.drmScheme}`);
   }
+  player.on("canplay", () => {
+    player.controls(true);
+    player.play();
+    log("Success!");
+  });
 }
