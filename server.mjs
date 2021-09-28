@@ -9,15 +9,15 @@ const app = express();
 
 app.use(express.json());
 
-app.get("/", (req, res) => {
+app.get("/", (_req, res) => {
   res.sendFile("static/index.html", { root: process.cwd() });
 });
 
 app.use(express.static("static/assets"));
 
-app.post("/proxy", async (req, res, next) => {
+async function doProxy(req, res, next, url, opts) {
   try {
-    const proxyRes = await fetch(req.body.url, req.body.opts);
+    const proxyRes = await fetch(url, opts);
     res.status(proxyRes.status);
     res.set(Object.fromEntries(proxyRes.headers.entries()));
     res.removeHeader("X-Powered-By");
@@ -26,6 +26,14 @@ app.post("/proxy", async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+}
+
+app.get("/proxy", async (req, res, next) => {
+  await doProxy(req, res, next, req.query.url, req.query.opts);
+});
+
+app.post("/proxy", async (req, res, next) => {
+  await doProxy(req, res, next, req.body.url, req.body.opts);
 });
 
 if (process.argv[1] === url.fileURLToPath(import.meta.url)) {

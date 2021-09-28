@@ -353,12 +353,23 @@ async function main(params, log) {
         };
         const frameBaseUrl = scUrl.origin + scUrl.pathname;
         const frameUrl = frameBaseUrl + "?" + formatQueryString(frameParams);
+        if (rn === 1) {
+          console.log(frameUrl);
+          console.log(
+            `${document.location.origin}/proxy?url=${encodeURIComponent(
+              frameUrl
+            )}`
+          );
+        }
         m3u8 += `
 #EXTINF:${secondsPerFrame}
-${frameUrl}`;
+${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
         rn += 1;
         rangeOffset += positionsPerFrame;
       }
+      m3u8 += `
+#EXT-X-ENDLIST
+`;
       log(`Initializing player...`);
       player = videojs("video");
       player.eme();
@@ -370,9 +381,11 @@ ${frameUrl}`;
         keySystems: {
           "com.widevine.alpha": {
             getCertificate: (_emeOptions, callback) => {
+              console.error("GETTING CERTIFICATE");
               callback(null, widevineCert);
             },
             getContentId: (_emeOptions, _initData) => {
+              console.error("GETTING CONTENT ID");
               return hexToUint16Array(params.videoId); // FIXME get this from somewhere
             },
             getLicense: async (
@@ -382,6 +395,7 @@ ${frameUrl}`;
               callback
             ) => {
               try {
+                console.error("GETTING LICENSE");
                 log(`Fetching Widevine license...`);
                 const resp = await proxyFetch(
                   "https://www.youtube.com/youtubei/v1/player/get_drm_license",
