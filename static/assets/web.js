@@ -349,7 +349,7 @@ async function main(params, log) {
         const frameLen = frameEnd - byteOffset;
         const frameParams = {
           ...streamBaseParams,
-          byte: `${byteOffset}-${frameEnd - 1}`,
+          range: `${byteOffset}-${frameEnd - 1}`,
           rbuf: "0",
           rn: `${rn}`,
         };
@@ -365,7 +365,7 @@ async function main(params, log) {
         }
         m3u8 += `
 #EXTINF:${secondsPerFrame},
-#EXT-X-BYTERANGE:${frameLen}@${byteOffset}
+#EXT-X-BYTERANGE:${frameLen}
 ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
         rn += 1;
         byteOffset += bytesPerFrame;
