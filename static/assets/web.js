@@ -330,24 +330,26 @@ async function main(params, log) {
       delete streamBaseParams.url;
       console.log(streamBaseParams);
       const durationSeconds = parseFloat(streamBaseParams.dur);
-      const durationPositions = parseInt(streamBaseParams.clen);
-      const positionsPerSecond = durationPositions / durationSeconds;
+      const durationBytes = parseInt(streamBaseParams.clen);
+      const bytesPerSecond = durationBytes / durationSeconds;
       const secondsPerFrame = 10.0;
-      const positionsPerFrame = secondsPerFrame * positionsPerSecond;
-      const numFrames = Math.ceil(durationPositions / positionsPerFrame);
+      const bytesPerFrame = Math.floor(secondsPerFrame * bytesPerSecond);
+      const numFrames = Math.ceil(durationBytes / bytesPerFrame);
       m3u8 = `#EXTM3U
-#EXT-X-VERSION:5
+#EXT-X-VERSION:7
+#EXT-X-TARGETDURATION:${Math.ceil(secondsPerFrame)}
+#EXT-X-MEDIA-SEQUENCE:0
 #EXT-X-PLAYLIST-TYPE:VOD
-#EXT-X-TARGETDURATION:${Math.ceil(secondsPerFrame + 0.5)}
+#EXT-X-INDEPENDENT-SEGMENTS
 #EXT-X-KEY:KEYFORMAT="com.widevine.alpha",KEYFORMATVERSIONS="1",METHOD=SAMPLE-AES,URI=""`;
       let rn = 1;
-      let rangeOffset = 0;
+      let byteOffset = 0;
       for (let i = 0; i < numFrames; i++) {
+        const frameEnd = Math.min(byteOffset + bytesPerFrame, durationBytes);
+        const frameLen = frameEnd - byteOffset;
         const frameParams = {
           ...streamBaseParams,
-          range: `${rangeOffset}-${
-            Math.min(rangeOffset + positionsPerFrame, numFrames) - 1
-          }`,
+          byte: `${byteOffset}-${frameEnd - 1}`,
           rbuf: "0",
           rn: `${rn}`,
         };
@@ -362,14 +364,16 @@ async function main(params, log) {
           );
         }
         m3u8 += `
-#EXTINF:${secondsPerFrame}
+#EXTINF:${secondsPerFrame},
+#EXT-X-BYTERANGE:${frameLen}@${byteOffset}
 ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
         rn += 1;
-        rangeOffset += positionsPerFrame;
+        byteOffset += bytesPerFrame;
       }
       m3u8 += `
 #EXT-X-ENDLIST
 `;
+      console.log(m3u8);
       log(`Initializing player...`);
       player = videojs("video");
       player.eme();
