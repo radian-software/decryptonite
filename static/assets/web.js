@@ -224,7 +224,6 @@ async function main(params, log) {
       const parser = new m3u8Parser.Parser();
       parser.push(m3u8);
       parser.end();
-      console.log(m3u8);
       const manifest = parser.manifest;
       const keyInfo = manifest.segments[0].key;
       for (const segment of manifest.segments) {
