@@ -475,7 +475,9 @@ async function main(params, log) {
                     `got unexpected license status ${data.status}`
                   );
                 }
-                const message = base64ToArrayBuffer(data.license);
+                const message = base64ToArrayBuffer(
+                  urlDecodeBase64(data.license)
+                );
                 log(`Starting playback...`);
                 callback(null, message);
               } catch (err) {
