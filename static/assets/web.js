@@ -361,7 +361,8 @@ async function main(params, log) {
   const apiKey = ytConfig.INNERTUBE_API_KEY;
   const drmParams = playerConfig.streamingData.drmParams;
   const clientPlayerNonce = obfuscated_uy();
-  const sessionId = obfuscated_vy();
+  const sessionId =
+    playerConfig.heartbeatParams.drmSessionId || obfuscated_vy();
   let player, m3u8;
   switch (params.drmScheme) {
     case "fairplay":
