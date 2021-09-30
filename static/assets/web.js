@@ -358,6 +358,7 @@ async function main(params, log) {
   );
   const ytConfig = JSON.parse(html.match(/ytcfg\.set\((\{.*?\})\);/)[1]);
   const clientVersion = ytConfig.INNERTUBE_CLIENT_VERSION;
+  const apiKey = ytConfig.INNERTUBE_API_KEY;
   const drmParams = playerConfig.streamingData.drmParams;
   const clientPlayerNonce = obfuscated_uy();
   const sessionId = obfuscated_vy();
@@ -434,7 +435,9 @@ async function main(params, log) {
                   hexToUint16Array(contentId)
                 );
                 const resp = await proxyFetch(
-                  "https://www.youtube.com/youtubei/v1/player/get_drm_license",
+                  `https://www.youtube.com/youtubei/v1/player/get_drm_license?key=${encodeURIComponent(
+                    apiKey
+                  )}`,
                   {
                     method: "POST",
                     headers: {
