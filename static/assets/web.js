@@ -429,8 +429,8 @@ async function main(params, log) {
               try {
                 log(`Fetching FPS key...`);
                 const sapisidhash = obfuscated_oba(
-                  `https://www.youtube.com/watch?v=${params.videoId}`,
-                  "SAPISIDHASH"
+                  `https://www.youtube.com`,
+                  params.sapisid
                 );
                 const fairplayKeyId = obfuscated_de(
                   hexToUint16Array(contentId)
