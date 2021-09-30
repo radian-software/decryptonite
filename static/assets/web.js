@@ -102,6 +102,168 @@ const obfuscated_vy = function () {
     .join("");
 };
 
+const obfuscated_nba = function () {
+  function a() {
+    e[0] = 1732584193;
+    e[1] = 4023233417;
+    e[2] = 2562383102;
+    e[3] = 271733878;
+    e[4] = 3285377520;
+    p = n = 0;
+  }
+  function b(q) {
+    for (var t = h, u = 0; 64 > u; u += 4)
+      t[u / 4] = (q[u] << 24) | (q[u + 1] << 16) | (q[u + 2] << 8) | q[u + 3];
+    for (u = 16; 80 > u; u++)
+      (q = t[u - 3] ^ t[u - 8] ^ t[u - 14] ^ t[u - 16]),
+        (t[u] = ((q << 1) | (q >>> 31)) & 4294967295);
+    q = e[0];
+    var x = e[1],
+      y = e[2],
+      A = e[3],
+      E = e[4];
+    for (u = 0; 80 > u; u++) {
+      if (40 > u)
+        if (20 > u) {
+          var G = A ^ (x & (y ^ A));
+          var F = 1518500249;
+        } else (G = x ^ y ^ A), (F = 1859775393);
+      else
+        60 > u
+          ? ((G = (x & y) | (A & (x | y))), (F = 2400959708))
+          : ((G = x ^ y ^ A), (F = 3395469782));
+      G =
+        ((((q << 5) | (q >>> 27)) & 4294967295) + G + E + F + t[u]) &
+        4294967295;
+      E = A;
+      A = y;
+      y = ((x << 30) | (x >>> 2)) & 4294967295;
+      x = q;
+      q = G;
+    }
+    e[0] = (e[0] + q) & 4294967295;
+    e[1] = (e[1] + x) & 4294967295;
+    e[2] = (e[2] + y) & 4294967295;
+    e[3] = (e[3] + A) & 4294967295;
+    e[4] = (e[4] + E) & 4294967295;
+  }
+  function c(q, t) {
+    if ("string" === typeof q) {
+      q = unescape(encodeURIComponent(q));
+      for (var u = [], x = 0, y = q.length; x < y; ++x) u.push(q.charCodeAt(x));
+      q = u;
+    }
+    t || (t = q.length);
+    u = 0;
+    if (0 == n)
+      for (; u + 64 < t; ) b(q.slice(u, u + 64)), (u += 64), (p += 64);
+    for (; u < t; )
+      if (((f[n++] = q[u++]), p++, 64 == n))
+        for (n = 0, b(f); u + 64 < t; )
+          b(q.slice(u, u + 64)), (u += 64), (p += 64);
+  }
+  function d() {
+    var q = [],
+      t = 8 * p;
+    56 > n ? c(l, 56 - n) : c(l, 64 - (n - 56));
+    for (var u = 63; 56 <= u; u--) (f[u] = t & 255), (t >>>= 8);
+    b(f);
+    for (u = t = 0; 5 > u; u++)
+      for (var x = 24; 0 <= x; x -= 8) q[t++] = (e[u] >> x) & 255;
+    return q;
+  }
+  for (var e = [], f = [], h = [], l = [128], m = 1; 64 > m; ++m) l[m] = 0;
+  var n, p;
+  a();
+  return {
+    reset: a,
+    update: c,
+    digest: d,
+    xQ: function () {
+      for (var q = d(), t = "", u = 0; u < q.length; u++)
+        t +=
+          "0123456789ABCDEF".charAt(Math.floor(q[u] / 16)) +
+          "0123456789ABCDEF".charAt(q[u] % 16);
+      return t;
+    },
+  };
+};
+
+const obfuscated_Hh = function (a) {
+  var b = obfuscated_nba();
+  b.update(a);
+  return b.xQ().toLowerCase();
+};
+
+const obfuscated_oba = function (a, b) {
+  var d = [],
+    e = [];
+  var f = [],
+    h = [];
+  var c = Math.floor(new Date().getTime() / 1e3);
+  e = f.length === 0 ? [c, b, a] : [f.join(":"), c, b, a];
+  d.forEach(function (l) {
+    e.push(l);
+  });
+  a = obfuscated_Hh(e.join(" "));
+  a = [c, a];
+  h.length === 0 || a.push(h.join(""));
+  return a.join("_");
+};
+
+const obfuscated_be = function () {
+  var je = {},
+    ce = {};
+  for (
+    var a =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".split(
+          ""
+        ),
+      b = ["+/=", "+/", "-_=", "-_.", "-_"],
+      c = 0;
+    5 > c;
+    c++
+  ) {
+    var d = a.concat(b[c].split(""));
+    ce[c] = d;
+    for (var e = 0; e < d.length; e++) {
+      var f = d[e];
+      void 0 === je[f] && (je[f] = e);
+    }
+  }
+  return ce;
+};
+
+const obfuscated_de = function (a, b) {
+  void 0 === b && (b = 0);
+  var ce = obfuscated_be();
+  b = ce[b];
+  for (
+    var c = Array(Math.floor(a.length / 3)), d = b[64] || "", e = 0, f = 0;
+    e < a.length - 2;
+    e += 3
+  ) {
+    var h = a[e],
+      l = a[e + 1],
+      m = a[e + 2],
+      n = b[h >> 2];
+    h = b[((h & 3) << 4) | (l >> 4)];
+    l = b[((l & 15) << 2) | (m >> 6)];
+    m = b[m & 63];
+    c[f++] = "" + n + h + l + m;
+  }
+  n = 0;
+  m = d;
+  switch (a.length - e) {
+    case 2:
+      (n = a[e + 1]), (m = b[(n & 15) << 2] || d);
+    case 1:
+      (a = a[e]),
+        (c[f] = "" + b[a >> 2] + b[((a & 3) << 4) | (n >> 4)] + m + d);
+  }
+  return c.join("");
+};
+
 async function proxyFetch(url, opts) {
   return await fetch("/proxy", {
     method: "POST",
@@ -196,6 +358,7 @@ async function main(params, log) {
   );
   const ytConfig = JSON.parse(html.match(/ytcfg\.set\((\{.*?\})\);/)[1]);
   const clientVersion = ytConfig.INNERTUBE_CLIENT_VERSION;
+  const drmParams = playerConfig.streamingData.drmParams;
   const clientPlayerNonce = obfuscated_uy();
   const sessionId = obfuscated_vy();
   let player, m3u8;
@@ -263,13 +426,20 @@ async function main(params, log) {
             ) => {
               try {
                 log(`Fetching FPS key...`);
+                const sapisidhash = obfuscated_oba(
+                  `https://www.youtube.com/watch?v=${params.videoId}`,
+                  "SAPISIDHASH"
+                );
+                const fairplayKeyId = obfuscated_de(
+                  hexToUint16Array(contentId)
+                );
                 const resp = await proxyFetch(
                   "https://www.youtube.com/youtubei/v1/player/get_drm_license",
                   {
                     method: "POST",
                     headers: {
                       Cookie: `SAPISID=${params.sapisid}; __Secure-3PAPISID=${params.sapisid}; __Secure-3PSID=${params.tpsid}`,
-                      Authorization: `SAPISIDHASH ${something}`,
+                      Authorization: `SAPISIDHASH ${sapisidhash}`,
                       "x-origin": "https://www.youtube.com",
                     },
                     body: JSON.stringify({
@@ -285,8 +455,8 @@ async function main(params, log) {
                       cpn: clientPlayerNonce,
                       sessionId: sessionId,
                       licenseRequest: arrayBufferToBase64(keyMessage.buffer),
-                      drmParams: something,
-                      fairplayKeyId: something,
+                      drmParams: drmParams,
+                      fairplayKeyId: fairplayKeyId,
                     }),
                   }
                 );
@@ -453,7 +623,7 @@ ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
                       cpn: clientPlayerNonce,
                       sessionId: sessionId,
                       licenseRequest: arrayBufferToBase64(keyMessage),
-                      drmParams: playerConfig.streamingData.drmParams,
+                      drmParams: drmParams,
                       drmVideoFeature: "DRM_VIDEO_FEATURE_SDR",
                     }),
                   }
