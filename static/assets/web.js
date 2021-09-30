@@ -541,7 +541,7 @@ async function main(params, log) {
 #EXT-X-MEDIA-SEQUENCE:0
 #EXT-X-PLAYLIST-TYPE:VOD
 #EXT-X-INDEPENDENT-SEGMENTS
-#EXT-X-KEY:KEYFORMAT="com.widevine.alpha",KEYFORMATVERSIONS="1",METHOD=SAMPLE-AES,URI="https://example.com/"`;
+#EXT-X-KEY:KEYFORMAT="com.apple.streamingkeydelivery",KEYFORMATVERSIONS="1",METHOD=SAMPLE-AES,URI="skd://example.com/"`;
       let rn = 1;
       let byteOffset = 0;
       for (let i = 0; i < numFrames; i++) {
@@ -573,7 +573,6 @@ ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
       m3u8 += `
 #EXT-X-ENDLIST
 `;
-      console.log(m3u8);
       log(`Initializing player...`);
       player = videojs("video");
       player.eme();
