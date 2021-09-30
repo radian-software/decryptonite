@@ -195,6 +195,9 @@ async function main(params, log) {
     )[1]
   );
   const ytConfig = JSON.parse(html.match(/ytcfg\.set\((\{.*?\})\);/)[1]);
+  const clientVersion = ytConfig.INNERTUBE_CLIENT_VERSION;
+  const clientPlayerNonce = obfuscated_uy();
+  const sessionId = obfuscated_vy();
   let player, m3u8;
   switch (params.drmScheme) {
     case "fairplay":
@@ -260,22 +263,45 @@ async function main(params, log) {
             ) => {
               try {
                 log(`Fetching FPS key...`);
-                const resp = await proxyFetch(keyUrl, {
-                  method: "POST",
-                  headers: {
-                    Cookie: `SID=${params.sid}; LOGIN_INFO=${params.loginInfo}; HSID=${params.hsid}`,
-                    "Content-Type": "application/x-www-form-urlencoded",
-                  },
-                  body: arrayBufferToBase64(keyMessage.buffer),
-                });
+                const resp = await proxyFetch(
+                  "https://www.youtube.com/youtubei/v1/player/get_drm_license",
+                  {
+                    method: "POST",
+                    headers: {
+                      Cookie: `SAPISID=${params.sapisid}; __Secure-3PAPISID=${params.sapisid}; __Secure-3PSID=${params.tpsid}`,
+                      Authorization: `SAPISIDHASH ${something}`,
+                      "x-origin": "https://www.youtube.com",
+                    },
+                    body: JSON.stringify({
+                      context: {
+                        client: {
+                          clientName: "WEB",
+                          clientVersion: "2.20210928.08.01",
+                          deviceMake: "apple",
+                        },
+                      },
+                      drmSystem: "DRM_SYSTEM_FAIRPLAY",
+                      videoId: params.videoId,
+                      cpn: clientPlayerNonce,
+                      sessionId: sessionId,
+                      licenseRequest: arrayBufferToBase64(keyMessage.buffer),
+                      drmParams: something,
+                      fairplayKeyId: something,
+                    }),
+                  }
+                );
                 if (!resp.ok) {
                   throw new Error(
                     `got error ${resp.status} for FPS key response`
                   );
                 }
-                const data = await resp.text();
-                const lines = data.trim().split("\n");
-                const message = base64ToArrayBuffer(lines[lines.length - 1]);
+                const data = await resp.json();
+                if (data.status !== "LICENSE_STATUS_OK") {
+                  throw new Error(
+                    `got unexpected license status ${data.status}`
+                  );
+                }
+                const message = base64ToArrayBuffer(data.license);
                 log(`Starting playback...`);
                 callback(null, message);
               } catch (err) {
@@ -315,7 +341,6 @@ async function main(params, log) {
         (c) => c.charCodeAt(0)
       );
       console.log(widevineCert);
-      const clientPlayerNonce = obfuscated_uy();
       const streamBaseParams = {
         ...streamProvidedParams,
         alr: "yes",
@@ -408,7 +433,7 @@ ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
                           hl: "en",
                           gl: "US",
                           clientName: "WEB",
-                          clientVersion: ytConfig.INNERTUBE_CLIENT_VERSION,
+                          clientVersion: clientVersion,
                           userAgent: userAgents.widevine,
                           screenDensityFloat: "2",
                           mainAppWebInfo: {
@@ -426,7 +451,7 @@ ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
                       drmSystem: "DRM_SYSTEM_WIDEVINE",
                       videoId: params.videoId,
                       cpn: clientPlayerNonce,
-                      sessionId: obfuscated_vy(),
+                      sessionId: sessionId,
                       licenseRequest: arrayBufferToBase64(keyMessage),
                       drmParams: playerConfig.streamingData.drmParams,
                       drmVideoFeature: "DRM_VIDEO_FEATURE_SDR",
