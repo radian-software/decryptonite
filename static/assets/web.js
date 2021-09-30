@@ -360,6 +360,7 @@ async function main(params, log) {
   const clientVersion = ytConfig.INNERTUBE_CLIENT_VERSION;
   const apiKey = ytConfig.INNERTUBE_API_KEY;
   const drmParams = playerConfig.streamingData.drmParams;
+  const sapisidhash = obfuscated_oba(`https://www.youtube.com`, params.sapisid);
   const clientPlayerNonce = obfuscated_uy();
   const sessionId =
     playerConfig.heartbeatParams.drmSessionId || obfuscated_vy();
@@ -428,10 +429,6 @@ async function main(params, log) {
             ) => {
               try {
                 log(`Fetching FPS key...`);
-                const sapisidhash = obfuscated_oba(
-                  `https://www.youtube.com`,
-                  params.sapisid
-                );
                 const fairplayKeyId = obfuscated_de(
                   hexToUint16Array(contentId)
                 );
@@ -444,13 +441,14 @@ async function main(params, log) {
                     headers: {
                       Cookie: `SAPISID=${params.sapisid}; __Secure-3PAPISID=${params.sapisid}; __Secure-3PSID=${params.tpsid}`,
                       Authorization: `SAPISIDHASH ${sapisidhash}`,
-                      "x-origin": "https://www.youtube.com",
+                      Origin: "https://www.youtube.com",
+                      "Content-Type": "application/json",
                     },
                     body: JSON.stringify({
                       context: {
                         client: {
                           clientName: "WEB",
-                          clientVersion: "2.20210928.08.01",
+                          clientVersion: clientVersion,
                           deviceMake: "apple",
                         },
                       },
@@ -592,36 +590,23 @@ ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
                 console.error("GETTING LICENSE");
                 log(`Fetching Widevine license...`);
                 const resp = await proxyFetch(
-                  "https://www.youtube.com/youtubei/v1/player/get_drm_license",
+                  `https://www.youtube.com/youtubei/v1/player/get_drm_license?key=${encodeURIComponent(
+                    apiKey
+                  )}`,
                   {
                     headers: {
-                      Authorization: `SAPISIDHASH ${sapisidhash}`, // FIXME what is this?
+                      Cookie: `SAPISID=${params.sapisid}; __Secure-3PAPISID=${params.sapisid}; __Secure-3PSID=${params.tpsid}`,
+                      Authorization: `SAPISIDHASH ${sapisidhash}`,
                       Origin: "https://www.youtube.com",
-                      Cookie: `__Secure-3PSID=${params.tpsid}; __Secure-3PAPISID=${params.sapisid}`,
-                      Cookie: `SID=${params.sid}; LOGIN_INFO=${params.loginInfo}; HSID=${params.hsid}`,
                       "Content-Type": "application/json",
                     },
                     body: JSON.stringify({
-                      key: ytConfig.INNERTUBE_API_KEY, // FIXME what is this?
+                      key: apiKey,
                       context: {
                         client: {
-                          hl: "en",
-                          gl: "US",
                           clientName: "WEB",
                           clientVersion: clientVersion,
-                          userAgent: userAgents.widevine,
-                          screenDensityFloat: "2",
-                          mainAppWebInfo: {
-                            webDisplayMode: "WEB_DISPLAY_MODE_BROWSER",
-                          },
-                          connectionType: "CONN_CELLULAR_4G",
-                          browserName: "Chrome",
-                          browserVersion: "94.0.4606.61",
-                          osName: "X11",
-                          platform: "DESKTOP",
                         },
-                        user: {},
-                        request: {},
                       },
                       drmSystem: "DRM_SYSTEM_WIDEVINE",
                       videoId: params.videoId,
@@ -629,7 +614,6 @@ ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
                       sessionId: sessionId,
                       licenseRequest: arrayBufferToBase64(keyMessage),
                       drmParams: drmParams,
-                      drmVideoFeature: "DRM_VIDEO_FEATURE_SDR",
                     }),
                   }
                 );
@@ -639,7 +623,9 @@ ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
                   );
                 }
                 const data = await resp.json();
-                const message = base64ToArrayBuffer(data.license);
+                const message = base64ToArrayBuffer(
+                  urlDecodeBase64(data.license)
+                );
                 log(`Starting playback...`);
                 callback(null, message);
               } catch (err) {
