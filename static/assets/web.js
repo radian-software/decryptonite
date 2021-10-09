@@ -38,28 +38,26 @@ document.getElementById("form").addEventListener("submit", (event) => {
   });
 });
 
-const obfuscated_AB = {
-  Wf: function (a, b) {
+const obfuscated_qB = {
+  jh: function (a, b) {
     var c = a[0];
     a[0] = a[b % a.length];
     a[b % a.length] = c;
   },
-  rO: function (a) {
+  st: function (a) {
     a.reverse();
   },
-  RT: function (a, b) {
+  NR: function (a, b) {
     a.splice(0, b);
   },
 };
 
-const obfuscated_dka = function (a) {
+const obfuscated_yka = function (a) {
   a = a.split("");
-  obfuscated_AB.rO(a, 78);
-  obfuscated_AB.RT(a, 3);
-  obfuscated_AB.rO(a, 24);
-  obfuscated_AB.RT(a, 1);
-  obfuscated_AB.Wf(a, 43);
-  obfuscated_AB.Wf(a, 42);
+  obfuscated_qB.jh(a, 66);
+  obfuscated_qB.st(a, 1);
+  obfuscated_qB.jh(a, 11);
+  obfuscated_qB.NR(a, 2);
   return a.join("");
 };
 
@@ -520,7 +518,7 @@ async function main(params, log) {
         alr: "yes",
         cpn: clientPlayerNonce,
         cver: ytConfig.INNERTUBE_CLIENT_VERSION,
-        sig: obfuscated_dka(signatureCipher.s),
+        sig: obfuscated_yka(signatureCipher.s),
       };
       delete streamBaseParams.beids;
       delete streamBaseParams.s;
