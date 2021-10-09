@@ -539,7 +539,7 @@ async function main(params, log) {
 #EXT-X-MEDIA-SEQUENCE:0
 #EXT-X-PLAYLIST-TYPE:VOD
 #EXT-X-INDEPENDENT-SEGMENTS
-#EXT-X-KEY:KEYFORMAT="com.apple.streamingkeydelivery",KEYFORMATVERSIONS="1",METHOD=SAMPLE-AES,URI="skd://example.com/"`;
+#EXT-X-KEY:METHOD=SAMPLE-AES,URI="${document.location.origin}/204"`;
       let rn = 1;
       let byteOffset = 0;
       for (let i = 0; i < numFrames; i++) {

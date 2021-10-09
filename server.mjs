@@ -36,6 +36,14 @@ app.post("/proxy", async (req, res, next) => {
   await doProxy(req, res, next, req.body.url, req.body.opts);
 });
 
+app.get("/204", (_req, res) => {
+  res.sendStatus(204);
+});
+
+app.get("/echo", (req, res) => {
+  res.send(req.query.body);
+});
+
 if (process.argv[1] === url.fileURLToPath(import.meta.url)) {
   app.listen(8000, "localhost", () => {
     console.log("Listening on http://localhost:8000...");
