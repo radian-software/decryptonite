@@ -29,7 +29,13 @@ async function doProxy(req, res, next, url, opts) {
 }
 
 app.get("/proxy", async (req, res, next) => {
-  await doProxy(req, res, next, req.query.url, req.query.opts);
+  await doProxy(
+    req,
+    res,
+    next,
+    decodeURIComponent(req.query.url),
+    req.query.opts && JSON.parse(decodeURIComponent(req.query.opts))
+  );
 });
 
 app.post("/proxy", async (req, res, next) => {
