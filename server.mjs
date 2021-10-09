@@ -1,3 +1,4 @@
+import https from "https";
 import process from "process";
 import stream from "stream/promises";
 import url from "url";
@@ -17,7 +18,10 @@ app.use(express.static("static/assets"));
 
 async function doProxy(req, res, next, url, opts) {
   try {
-    const proxyRes = await fetch(url, opts);
+    const proxyRes = await fetch(url, {
+      agent: new https.Agent({ family: 6 }),
+      ...opts,
+    });
     res.status(proxyRes.status);
     res.set(Object.fromEntries(proxyRes.headers.entries()));
     res.removeHeader("X-Powered-By");

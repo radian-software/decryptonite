@@ -562,7 +562,7 @@ async function main(params, log) {
         m3u8 += `
 #EXTINF:${secondsPerFrame},
 #EXT-X-BYTERANGE:${frameLen}
-${document.location.origin}/proxy?url=${encodeURI(frameUrl)}`;
+${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
         rn += 1;
         byteOffset += bytesPerFrame;
       }
