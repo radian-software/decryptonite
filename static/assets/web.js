@@ -579,6 +579,19 @@ ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
         type: `application/x-mpegurl`,
         keySystems: {
           "com.widevine.alpha": {
+            supportedConfigurations: [
+              {
+                initDataTypes: ["keyids", "webm"],
+                audioCapabilities: [
+                  { contentType: 'audio/webm; codecs="opus"' },
+                ],
+                videoCapabilities: [
+                  { contentType: 'video/webm; codecs="vp9"' },
+                ],
+                audioRobustness: "SW_SECURE_CRYPTO",
+                videoRobustness: "SW_SECURE_CRYPTO",
+              },
+            ],
             getCertificate: (_emeOptions, callback) => {
               console.error("GETTING CERTIFICATE");
               callback(null, widevineCert);
