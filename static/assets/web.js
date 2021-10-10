@@ -451,18 +451,12 @@ async function main(params, log) {
       log(`Waiting for encryption to be detected...`);
       const encryptedEvent = await new Promise((resolve, reject) => {
         try {
-          videoElt.addEventListener("encrypted", resolve);
+          videoElt.addEventListener("webkitneedkey", resolve);
         } catch (err) {
           reject(err);
         }
       });
       const initData = encryptedEvent.initData;
-      const initDataType = encryptedEvent.initDataType;
-      if (encryptedEvent.initDataType !== "skd") {
-        throw new Error(
-          `unexpected initDataType: ${encryptedEvent.initDataType}`
-        );
-      }
       log(`Formatting session data...`);
       const sessionData = concatInitDataIdAndCertificate({
         initData: initData,
@@ -470,9 +464,9 @@ async function main(params, log) {
         cert: fairplayCert,
       });
       log(`Creating MediaKeys instance...`);
-      videoElt.webkitSetMediaKeys(new WebkitMediaKeys("com.apple.fps.1_0"));
+      videoElt.webkitSetMediaKeys(new WebKitMediaKeys("com.apple.fps.1_0"));
       log(`Creating MediaKeys session...`);
-      const keySession = videoElt.mediaKeys.createSession(
+      const keySession = videoElt.webkitKeys.createSession(
         "video/mp4",
         sessionData
       );
@@ -515,15 +509,15 @@ async function main(params, log) {
           }),
         }
       );
-      if (!resp.ok) {
-        throw new Error(`got error ${resp.status} for FPS key response`);
+      if (!licenseResp.ok) {
+        throw new Error(`got error ${licenseResp.status} for FPS key response`);
       }
-      const data = await resp.json();
-      if (data.status !== "LICENSE_STATUS_OK") {
+      const licenseRespData = await licenseResp.json();
+      if (licenseRespData.status !== "LICENSE_STATUS_OK") {
         throw new Error(`got unexpected license status ${data.status}`);
       }
       const licenseResponse = base64ToArrayBuffer(
-        urlDecodeBase64(data.license)
+        urlDecodeBase64(licenseRespData.license)
       );
       log(`Returning license response to CDM...`);
       keySession.update(new Uint8Array(licenseResponse));
@@ -693,9 +687,7 @@ ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
     default:
       throw new Error(`unexpected DRM scheme ${params.drmScheme}`);
   }
-  // player.on("canplay", () => {
-  //   player.controls(true);
-  //   player.play();
-  //   log("Success!");
-  // });
+  videoElt.play();
+  videoElt.setAttribute("controls", "controls");
+  log(`Success!`);
 }
