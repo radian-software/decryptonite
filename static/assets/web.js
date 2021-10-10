@@ -401,7 +401,6 @@ async function main(params, log) {
       if (keyInfo.method !== "SAMPLE-AES") {
         throw new Error(`got unexpected key method ${keyInfo.method}`);
       }
-      const keyUrl = keyInfo.uri.replace("skd://", "https://");
       const contentId = keyInfo.uri.match(/ek=([0-9a-f]+)/)[1];
       log(`Initializing player...`);
       player = videojs("video");
