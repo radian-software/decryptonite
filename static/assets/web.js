@@ -38,6 +38,8 @@ document.getElementById("form").addEventListener("submit", (event) => {
   });
 });
 
+const videoElt = document.getElementById("video");
+
 const obfuscated_qB = {
   jh: function (a, b) {
     var c = a[0];
@@ -262,6 +264,42 @@ const obfuscated_de = function (a, b) {
   return c.join("");
 };
 
+// https://github.com/videojs/videojs-contrib-eme/blob/a794ea974b358887a82abe251b2a54036f5f5598/src/fairplay.js#L15
+const concatInitDataIdAndCertificate = ({ initData, id, cert }) => {
+  // layout:
+  //   [initData]
+  //   [4 byte: idLength]
+  //   [idLength byte: id]
+  //   [4 byte:certLength]
+  //   [certLength byte: cert]
+  let offset = 0;
+  const buffer = new ArrayBuffer(
+    initData.byteLength + 4 + id.byteLength + 4 + cert.byteLength
+  );
+  const dataView = new DataView(buffer);
+  const initDataArray = new Uint8Array(buffer, offset, initData.byteLength);
+
+  initDataArray.set(initData);
+  offset += initData.byteLength;
+
+  dataView.setUint32(offset, id.byteLength, true);
+  offset += 4;
+
+  const idArray = new Uint16Array(buffer, offset, id.length);
+
+  idArray.set(id);
+  offset += idArray.byteLength;
+
+  dataView.setUint32(offset, cert.byteLength, true);
+  offset += 4;
+
+  const certArray = new Uint8Array(buffer, offset, cert.byteLength);
+
+  certArray.set(cert);
+
+  return new Uint8Array(buffer, 0, buffer.byteLength);
+};
+
 async function proxyFetch(url, opts) {
   return await fetch("/proxy", {
     method: "POST",
@@ -348,6 +386,7 @@ async function main(params, log) {
   if (!htmlResp.ok) {
     throw new Error(`got error ${htmlResp.status} for HTML response`);
   }
+  log(`Parsing HTML response...`);
   const html = await htmlResp.text();
   const playerConfig = JSON.parse(
     html.match(
@@ -388,6 +427,7 @@ async function main(params, log) {
         throw new Error(`got error ${m3u8Resp.status} for M3U8 response`);
       }
       m3u8 = await m3u8Resp.text();
+      log(`Parsing M3U8 manifest...`);
       const parser = new m3u8Parser.Parser();
       parser.push(m3u8);
       parser.end();
@@ -401,87 +441,92 @@ async function main(params, log) {
       if (keyInfo.method !== "SAMPLE-AES") {
         throw new Error(`got unexpected key method ${keyInfo.method}`);
       }
-      const contentId = keyInfo.uri.match(/ek=([0-9a-f]+)/)[1];
-      log(`Initializing player...`);
-      player = videojs("video");
-      player.eme();
-      player.src({
-        src: `data:application/x-mpegurl;charset=utf-8,${encodeURIComponent(
-          m3u8
-        )}`,
-        type: `application/x-mpegurl`,
-        keySystems: {
-          "com.apple.fps.1_0": {
-            getCertificate: (_emeOptions, callback) => {
-              callback(null, fairplayCert);
-            },
-            getContentId: (_emeOptions, _initData) => {
-              return hexToUint16Array(contentId);
-            },
-            getLicense: async (
-              _emeOptions,
-              _contentId,
-              keyMessage,
-              callback
-            ) => {
-              try {
-                log(`Fetching FPS key...`);
-                const fairplayKeyId = obfuscated_de(
-                  hexToUint16Array(contentId)
-                );
-                const resp = await proxyFetch(
-                  `https://www.youtube.com/youtubei/v1/player/get_drm_license?key=${encodeURIComponent(
-                    apiKey
-                  )}`,
-                  {
-                    method: "POST",
-                    headers: {
-                      Cookie: `SAPISID=${params.sapisid}; __Secure-3PAPISID=${params.sapisid}; __Secure-3PSID=${params.tpsid}`,
-                      Authorization: `SAPISIDHASH ${sapisidhash}`,
-                      Origin: "https://www.youtube.com",
-                      "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                      context: {
-                        client: {
-                          clientName: "WEB",
-                          clientVersion: clientVersion,
-                          deviceMake: "apple",
-                        },
-                      },
-                      drmSystem: "DRM_SYSTEM_FAIRPLAY",
-                      videoId: params.videoId,
-                      cpn: clientPlayerNonce,
-                      sessionId: sessionId,
-                      licenseRequest: arrayBufferToBase64(keyMessage.buffer),
-                      drmParams: drmParams,
-                      fairplayKeyId: fairplayKeyId,
-                    }),
-                  }
-                );
-                if (!resp.ok) {
-                  throw new Error(
-                    `got error ${resp.status} for FPS key response`
-                  );
-                }
-                const data = await resp.json();
-                if (data.status !== "LICENSE_STATUS_OK") {
-                  throw new Error(
-                    `got unexpected license status ${data.status}`
-                  );
-                }
-                const message = base64ToArrayBuffer(
-                  urlDecodeBase64(data.license)
-                );
-                log(`Starting playback...`);
-                callback(null, message);
-              } catch (err) {
-                callback(err);
-              }
-            },
-          },
-        },
+      const contentId = hexToUint16Array(
+        keyInfo.uri.match(/ek=([0-9a-f]+)/)[1]
+      );
+      log(`Initializing video element...`);
+      videoElt.src = `data:application/x-mpegurl;charset=utf-8,${encodeURIComponent(
+        m3u8
+      )}`;
+      log(`Waiting for encryption to be detected...`);
+      const encryptedEvent = await new Promise((resolve, reject) => {
+        try {
+          videoElt.addEventListener("encrypted", resolve);
+        } catch (err) {
+          reject(err);
+        }
       });
+      const initData = encryptedEvent.initData;
+      const initDataType = encryptedEvent.initDataType;
+      if (encryptedEvent.initDataType !== "skd") {
+        throw new Error(
+          `unexpected initDataType: ${encryptedEvent.initDataType}`
+        );
+      }
+      log(`Formatting session data...`);
+      const sessionData = concatInitDataIdAndCertificate({
+        initData: initData,
+        id: contentId,
+        cert: fairplayCert,
+      });
+      log(`Creating MediaKeys instance...`);
+      videoElt.webkitSetMediaKeys(new WebkitMediaKeys("com.apple.fps.1_0"));
+      log(`Creating MediaKeys session...`);
+      const keySession = videoElt.mediaKeys.createSession(
+        "video/mp4",
+        sessionData
+      );
+      keySession.contentId = contentId;
+      log(`Waiting for license request...`);
+      const licenseRequest = await new Promise((resolve) => {
+        keySession.addEventListener("webkitkeymessage", (event) => {
+          resolve(event.message);
+        });
+      });
+      log(`Fetching FPS key...`);
+      const fairplayKeyId = obfuscated_de(contentId);
+      const licenseResp = await proxyFetch(
+        `https://www.youtube.com/youtubei/v1/player/get_drm_license?key=${encodeURIComponent(
+          apiKey
+        )}`,
+        {
+          method: "POST",
+          headers: {
+            Cookie: `SAPISID=${params.sapisid}; __Secure-3PAPISID=${params.sapisid}; __Secure-3PSID=${params.tpsid}`,
+            Authorization: `SAPISIDHASH ${sapisidhash}`,
+            Origin: "https://www.youtube.com",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            context: {
+              client: {
+                clientName: "WEB",
+                clientVersion: clientVersion,
+                deviceMake: "apple",
+              },
+            },
+            drmSystem: "DRM_SYSTEM_FAIRPLAY",
+            videoId: params.videoId,
+            cpn: clientPlayerNonce,
+            sessionId: sessionId,
+            licenseRequest: arrayBufferToBase64(licenseRequest.buffer),
+            drmParams: drmParams,
+            fairplayKeyId: fairplayKeyId,
+          }),
+        }
+      );
+      if (!resp.ok) {
+        throw new Error(`got error ${resp.status} for FPS key response`);
+      }
+      const data = await resp.json();
+      if (data.status !== "LICENSE_STATUS_OK") {
+        throw new Error(`got unexpected license status ${data.status}`);
+      }
+      const licenseResponse = base64ToArrayBuffer(
+        urlDecodeBase64(data.license)
+      );
+      log(`Returning license response to CDM...`);
+      keySession.update(new Uint8Array(licenseResponse));
       break;
     case "widevine":
       console.log(playerConfig);
@@ -648,9 +693,9 @@ ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
     default:
       throw new Error(`unexpected DRM scheme ${params.drmScheme}`);
   }
-  player.on("canplay", () => {
-    player.controls(true);
-    player.play();
-    log("Success!");
-  });
+  // player.on("canplay", () => {
+  //   player.controls(true);
+  //   player.play();
+  //   log("Success!");
+  // });
 }
