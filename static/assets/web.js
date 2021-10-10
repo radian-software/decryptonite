@@ -531,12 +531,11 @@ async function main(params, log) {
       const bytesPerFrame = Math.floor(secondsPerFrame * bytesPerSecond);
       const numFrames = Math.ceil(durationBytes / bytesPerFrame);
       m3u8 = `#EXTM3U
-#EXT-X-VERSION:7
-#EXT-X-TARGETDURATION:${Math.ceil(secondsPerFrame)}
+#EXT-X-VERSION:5
 #EXT-X-MEDIA-SEQUENCE:0
+#EXT-X-TARGETDURATION:${Math.ceil(secondsPerFrame)}
 #EXT-X-PLAYLIST-TYPE:VOD
-#EXT-X-INDEPENDENT-SEGMENTS
-#EXT-X-KEY:METHOD=SAMPLE-AES,URI="${document.location.origin}/204"`;
+#EXT-X-INDEPENDENT-SEGMENTS`;
       let rn = 1;
       let byteOffset = 0;
       for (let i = 0; i < numFrames; i++) {
