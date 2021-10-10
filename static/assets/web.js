@@ -34,7 +34,7 @@ document.getElementById("form").addEventListener("submit", (event) => {
     submitButton.innerText = text;
   }).catch((err) => {
     console.error(err);
-    submitButton.innerText = "Failed.";
+    submitButton.innerText += " failed.";
   });
 });
 
