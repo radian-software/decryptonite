@@ -531,7 +531,7 @@ async function main(params, log) {
       });
       const fpsInitData = fpsEncryptedEvent.initData;
       log(`Formatting session data...`);
-      const sessionData = concatInitDataIdAndCertificate({
+      const fpsSessionData = concatInitDataIdAndCertificate({
         initData: fpsInitData,
         id: contentId,
         cert: fairplayCert,
@@ -541,7 +541,7 @@ async function main(params, log) {
       log(`Creating MediaKeys session...`);
       const fpsKeySession = videoElt.webkitKeys.createSession(
         "video/mp4",
-        sessionData
+        fpsSessionData
       );
       fpsKeySession.contentId = contentId;
       log(`Waiting for license request...`);
@@ -681,14 +681,17 @@ async function main(params, log) {
       const wvInitDataType = wvEncryptedEvent.initDataType;
       log(`Requesting key system access...`);
       const keySystemAccess = await navigator.requestMediaKeySystemAccess(
-        "com.alpha.widevine",
+        "com.widevine.alpha",
         [
           {
-            initDataTypes: ["keyids", "webm"],
-            audioCapabilities: [{ contentType: 'audio/webm; codecs="opus"' }],
-            videoCapabilities: [{ contentType: 'video/webm; codecs="vp9"' }],
-            audioRobustness: "SW_SECURE_CRYPTO",
-            videoRobustness: "SW_SECURE_CRYPTO",
+            initDataTypes: ["cenc", "webm"],
+            audioCapabilities: [],
+            videoCapabilities: [
+              {
+                contentType: adaptiveFormat.mimeType,
+                robustness: "SW_SECURE_CRYPTO",
+              },
+            ],
           },
         ]
       );
@@ -697,13 +700,13 @@ async function main(params, log) {
       mediaKeys.setServerCertificate(widevineCert);
       videoElt.setMediaKeys(mediaKeys);
       log(`Creating MediaKeys session...`);
-      const wvKeySession = mediaKeys.createSession("video/mp4", sessionData);
+      const wvKeySession = mediaKeys.createSession();
       log(`Generating license request...`);
       await wvKeySession.generateRequest(wvInitDataType, wvInitData);
       log(`Waiting for license request...`);
       const wvLicenseRequest = await new Promise((resolve) => {
         wvKeySession.addEventListener("message", (event) => {
-          if (event.messageTyper === "license-request") {
+          if (event.messageType === "license-request") {
             resolve(event.message);
           }
         });
@@ -739,7 +742,7 @@ async function main(params, log) {
       );
       if (!wvLicenseResp.ok) {
         throw new Error(
-          `got error ${resp.status} for Widevine license response`
+          `got error ${wvLicenseResp.status} for Widevine license response`
         );
       }
       const wvLicenseRespData = await wvLicenseResp.json();
