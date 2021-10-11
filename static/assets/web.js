@@ -717,6 +717,7 @@ async function main(params, log) {
           apiKey
         )}`,
         {
+          method: "POST",
           headers: {
             Cookie: `SAPISID=${params.sapisid}; __Secure-3PAPISID=${params.sapisid}; __Secure-3PSID=${params.tpsid}`,
             Authorization: `SAPISIDHASH ${sapisidhash}`,
@@ -750,7 +751,7 @@ async function main(params, log) {
         urlDecodeBase64(wvLicenseRespData.license)
       );
       log(`Returning license response to CDM...`);
-      keySession.update(new Uint8Array(wvLicenseResponse));
+      wvKeySession.update(new Uint8Array(wvLicenseResponse));
       break;
     default:
       throw new Error(`unexpected DRM scheme ${params.drmScheme}`);
