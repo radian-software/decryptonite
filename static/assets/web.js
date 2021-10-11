@@ -475,7 +475,6 @@ async function main(params, log) {
   const clientPlayerNonce = obfuscated_uy();
   const sessionId =
     playerConfig.heartbeatParams.drmSessionId || obfuscated_vy();
-  let player, m3u8;
   switch (params.drmScheme) {
     case "fairplay":
       const hlsFormat = _.maxBy(
@@ -640,17 +639,11 @@ async function main(params, log) {
       const durationSeconds = parseFloat(streamBaseParams.dur);
       const durationBytes = parseInt(streamBaseParams.clen);
       const bytesPerSecond = durationBytes / durationSeconds;
-      const secondsPerFrame = 10.0;
-      const bytesPerFrame = Math.floor(secondsPerFrame * bytesPerSecond);
+      const bytesPerFrame = 50 * 1024; // 50kb frame for debugging
       const numFrames = Math.ceil(durationBytes / bytesPerFrame);
-      m3u8 = `#EXTM3U
-#EXT-X-VERSION:5
-#EXT-X-MEDIA-SEQUENCE:0
-#EXT-X-TARGETDURATION:${Math.ceil(secondsPerFrame)}
-#EXT-X-PLAYLIST-TYPE:VOD
-#EXT-X-INDEPENDENT-SEGMENTS`;
       let rn = 1;
       let byteOffset = 0;
+      const proxiedFrameUrls = [];
       for (let i = 0; i < numFrames; i++) {
         const frameEnd = Math.min(byteOffset + bytesPerFrame, durationBytes);
         const frameLen = frameEnd - byteOffset;
@@ -662,28 +655,19 @@ async function main(params, log) {
         };
         const frameBaseUrl = scUrl.origin + scUrl.pathname;
         const frameUrl = frameBaseUrl + "?" + formatQueryString(frameParams);
+        const proxiedFrameUrl = `${
+          document.location.origin
+        }/proxy?url=${encodeURIComponent(frameUrl)}`;
         if (rn === 1) {
           console.log(frameUrl);
-          console.log(
-            `${document.location.origin}/proxy?url=${encodeURIComponent(
-              frameUrl
-            )}`
-          );
+          console.log(proxiedFrameUrl);
         }
-        m3u8 += `
-#EXTINF:${secondsPerFrame},
-#EXT-X-BYTERANGE:${frameLen}
-${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
         rn += 1;
         byteOffset += bytesPerFrame;
+        proxiedFrameUrls.push(proxiedFrameUrl);
       }
-      m3u8 += `
-#EXT-X-ENDLIST
-`;
       log(`Initializing video element...`);
-      videoElt.src = `data:application/x-mpegurl;charset=utf-8,${encodeURIComponent(
-        m3u8
-      )}`;
+      videoElt.src = proxiedFrameUrls[0];
       log(`Waiting for encryption to be detected...`);
       const wvEncryptedEvent = await new Promise((resolve, reject) => {
         try {
