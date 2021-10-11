@@ -364,23 +364,97 @@ function base64ToArrayBuffer(b64) {
   return buf.buffer;
 }
 
+// https://stackoverflow.com/a/26358856
+function getBrowser() {
+  // Opera has to come before Chrome
+  if (
+    navigator.userAgent.indexOf("Opera") !== -1 ||
+    navigator.userAgent.indexOf("OPR") !== -1
+  ) {
+    return "opera";
+  }
+  // Edge has to come before Safari
+  if (navigator.userAgent.indexOf("Edg") !== -1) {
+    return "edge";
+  }
+  if (navigator.userAgent.indexOf("MSIE") !== -1) {
+    return "ie";
+  }
+  // Chrome has to come before Safari
+  if (navigator.userAgent.indexOf("Chrome") !== -1) {
+    return "chrome";
+  }
+  if (navigator.userAgent.indexOf("Firefox") !== -1) {
+    return "firefox";
+  }
+  if (navigator.userAgent.indexOf("Safari") !== -1) {
+    return "safari";
+  }
+  throw new Error(`unsupported browser: ${navigator.userAgent}`);
+}
+
+// https://stackoverflow.com/a/38241481
+function getPlatform() {
+  // Android has to come before Linux
+  if (navigator.userAgent.indexOf("Android") !== -1) {
+    return "android";
+  }
+  if (["iPhone", "iPad", "iPod"].includes(navigator.platform)) {
+    return "ios";
+  }
+  if (navigator.userAgent.indexOf("Linux") !== -1) {
+    return "linux";
+  }
+  if (
+    ["Macintosh", "MacIntel", "MacPPC", "Mac68K"].includes(navigator.platform)
+  ) {
+    return "macos";
+  }
+  if (["Win32", "Win64", "Windows", "WinCE"].includes(navigator.platform)) {
+    return "windows";
+  }
+  throw new Error(`unsupported platform: ${navigator.platform}`);
+}
+
+const drmInfo = {
+  fairplay: {
+    supportedSystems: ["macos:safari"],
+  },
+  widevine: {
+    supportedSystems: ["macos:chrome"],
+  },
+};
+
 const userAgents = {
-  fairplay:
+  "macos:chrome":
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.71 Safari/537.36",
+  "macos:firefox":
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.14; rv:93.0) Gecko/20100101 Firefox/93.0",
+  "macos:safari":
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0 Safari/605.1.15",
-  widevine:
+  "linux:chrome":
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.61 Safari/537.36",
 };
 
 async function main(params, log) {
+  log(`Detecting system information...`);
   if (!["fairplay", "widevine"].includes(params.drmScheme)) {
     throw new Error(`no DRM scheme selected`);
+  }
+  const hostBrowser = getBrowser();
+  const hostPlatform = getPlatform();
+  const hostSystem = `${hostPlatform}:${hostBrowser}`;
+  if (!drmInfo[params.drmScheme].supportedSystems.includes(hostSystem)) {
+    throw new Error(
+      `scheme ${params.drmScheme} does not work on system ${hostSystem}`
+    );
   }
   const htmlUrl = `https://www.youtube.com/watch?v=${params.videoId}`;
   log(`Fetching player HTML...`);
   const htmlResp = await proxyFetch(htmlUrl, {
     headers: {
       Cookie: `__Secure-3PSID=${params.tpsid}`,
-      "User-Agent": userAgents[params.drmScheme],
+      "User-Agent": userAgents[hostSystem],
     },
   });
   if (!htmlResp.ok) {
@@ -449,37 +523,37 @@ async function main(params, log) {
         m3u8
       )}`;
       log(`Waiting for encryption to be detected...`);
-      const encryptedEvent = await new Promise((resolve, reject) => {
+      const fpsEncryptedEvent = await new Promise((resolve, reject) => {
         try {
           videoElt.addEventListener("webkitneedkey", resolve);
         } catch (err) {
           reject(err);
         }
       });
-      const initData = encryptedEvent.initData;
+      const fpsInitData = fpsEncryptedEvent.initData;
       log(`Formatting session data...`);
       const sessionData = concatInitDataIdAndCertificate({
-        initData: initData,
+        initData: fpsInitData,
         id: contentId,
         cert: fairplayCert,
       });
       log(`Creating MediaKeys instance...`);
       videoElt.webkitSetMediaKeys(new WebKitMediaKeys("com.apple.fps.1_0"));
       log(`Creating MediaKeys session...`);
-      const keySession = videoElt.webkitKeys.createSession(
+      const fpsKeySession = videoElt.webkitKeys.createSession(
         "video/mp4",
         sessionData
       );
-      keySession.contentId = contentId;
+      fpsKeySession.contentId = contentId;
       log(`Waiting for license request...`);
       const licenseRequest = await new Promise((resolve) => {
-        keySession.addEventListener("webkitkeymessage", (event) => {
+        fpsKeySession.addEventListener("webkitkeymessage", (event) => {
           resolve(event.message);
         });
       });
       log(`Fetching FPS key...`);
       const fairplayKeyId = obfuscated_de(contentId);
-      const licenseResp = await proxyFetch(
+      const fpsLicenseResp = await proxyFetch(
         `https://www.youtube.com/youtubei/v1/player/get_drm_license?key=${encodeURIComponent(
           apiKey
         )}`,
@@ -503,24 +577,24 @@ async function main(params, log) {
             videoId: params.videoId,
             cpn: clientPlayerNonce,
             sessionId: sessionId,
-            licenseRequest: arrayBufferToBase64(licenseRequest.buffer),
+            licenseRequest: arrayBufferToBase64(fpsLicenseRequest.buffer),
             drmParams: drmParams,
             fairplayKeyId: fairplayKeyId,
           }),
         }
       );
-      if (!licenseResp.ok) {
+      if (!fpsLicenseResp.ok) {
         throw new Error(`got error ${licenseResp.status} for FPS key response`);
       }
-      const licenseRespData = await licenseResp.json();
-      if (licenseRespData.status !== "LICENSE_STATUS_OK") {
+      const fpsLicenseRespData = await fpsLicenseResp.json();
+      if (fpsLicenseRespData.status !== "LICENSE_STATUS_OK") {
         throw new Error(`got unexpected license status ${data.status}`);
       }
-      const licenseResponse = base64ToArrayBuffer(
-        urlDecodeBase64(licenseRespData.license)
+      const fpsLicenseResponse = base64ToArrayBuffer(
+        urlDecodeBase64(fpsLicenseRespData.license)
       );
       log(`Returning license response to CDM...`);
-      keySession.update(new Uint8Array(licenseResponse));
+      fpsKeySession.update(new Uint8Array(fpsLicenseResponse));
       break;
     case "widevine":
       console.log(playerConfig);
@@ -606,83 +680,89 @@ ${document.location.origin}/proxy?url=${encodeURIComponent(frameUrl)}`;
       m3u8 += `
 #EXT-X-ENDLIST
 `;
-      log(`Initializing player...`);
-      player = videojs("video");
-      player.eme();
-      player.src({
-        src: `data:application/x-mpegurl;charset=utf-8,${encodeURIComponent(
-          m3u8
-        )}`,
-        type: `application/x-mpegurl`,
-        keySystems: {
-          "com.widevine.alpha": {
-            supportedConfigurations: [
-              {
-                initDataTypes: ["keyids", "webm"],
-                audioCapabilities: [
-                  { contentType: 'audio/webm; codecs="opus"' },
-                ],
-                videoCapabilities: [
-                  { contentType: 'video/webm; codecs="vp9"' },
-                ],
-                audioRobustness: "SW_SECURE_CRYPTO",
-                videoRobustness: "SW_SECURE_CRYPTO",
-              },
-            ],
-            getCertificate: (_emeOptions, callback) => {
-              console.error("GETTING CERTIFICATE");
-              callback(null, widevineCert);
-            },
-            getLicense: async (_emeOptions, keyMessage, callback) => {
-              try {
-                console.error("GETTING LICENSE");
-                log(`Fetching Widevine license...`);
-                const resp = await proxyFetch(
-                  `https://www.youtube.com/youtubei/v1/player/get_drm_license?key=${encodeURIComponent(
-                    apiKey
-                  )}`,
-                  {
-                    headers: {
-                      Cookie: `SAPISID=${params.sapisid}; __Secure-3PAPISID=${params.sapisid}; __Secure-3PSID=${params.tpsid}`,
-                      Authorization: `SAPISIDHASH ${sapisidhash}`,
-                      Origin: "https://www.youtube.com",
-                      "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                      key: apiKey,
-                      context: {
-                        client: {
-                          clientName: "WEB",
-                          clientVersion: clientVersion,
-                        },
-                      },
-                      drmSystem: "DRM_SYSTEM_WIDEVINE",
-                      videoId: params.videoId,
-                      cpn: clientPlayerNonce,
-                      sessionId: sessionId,
-                      licenseRequest: arrayBufferToBase64(keyMessage),
-                      drmParams: drmParams,
-                    }),
-                  }
-                );
-                if (!resp.ok) {
-                  throw new Error(
-                    `got error ${resp.status} for Widevine license response`
-                  );
-                }
-                const data = await resp.json();
-                const message = base64ToArrayBuffer(
-                  urlDecodeBase64(data.license)
-                );
-                log(`Starting playback...`);
-                callback(null, message);
-              } catch (err) {
-                callback(err);
-              }
-            },
-          },
-        },
+      log(`Initializing video element...`);
+      videoElt.src = `data:application/x-mpegurl;charset=utf-8,${encodeURIComponent(
+        m3u8
+      )}`;
+      log(`Waiting for encryption to be detected...`);
+      const wvEncryptedEvent = await new Promise((resolve, reject) => {
+        try {
+          videoElt.addEventListener("encrypted", resolve);
+        } catch (err) {
+          reject(err);
+        }
       });
+      const wvInitData = wvEncryptedEvent.initData;
+      const wvInitDataType = wvEncryptedEvent.initDataType;
+      log(`Requesting key system access...`);
+      const keySystemAccess = await navigator.requestMediaKeySystemAccess(
+        "com.alpha.widevine",
+        [
+          {
+            initDataTypes: ["keyids", "webm"],
+            audioCapabilities: [{ contentType: 'audio/webm; codecs="opus"' }],
+            videoCapabilities: [{ contentType: 'video/webm; codecs="vp9"' }],
+            audioRobustness: "SW_SECURE_CRYPTO",
+            videoRobustness: "SW_SECURE_CRYPTO",
+          },
+        ]
+      );
+      log(`Creating MediaKeys instance...`);
+      const mediaKeys = await keySystemAccess.createMediaKeys();
+      mediaKeys.setServerCertificate(widevineCert);
+      videoElt.setMediaKeys(mediaKeys);
+      log(`Creating MediaKeys session...`);
+      const wvKeySession = mediaKeys.createSession("video/mp4", sessionData);
+      log(`Generating license request...`);
+      await wvKeySession.generateRequest(wvInitDataType, wvInitData);
+      log(`Waiting for license request...`);
+      const wvLicenseRequest = await new Promise((resolve) => {
+        wvKeySession.addEventListener("message", (event) => {
+          if (event.messageTyper === "license-request") {
+            resolve(event.message);
+          }
+        });
+      });
+      log(`Fetching Widevine license...`);
+      const wvLicenseResp = await proxyFetch(
+        `https://www.youtube.com/youtubei/v1/player/get_drm_license?key=${encodeURIComponent(
+          apiKey
+        )}`,
+        {
+          headers: {
+            Cookie: `SAPISID=${params.sapisid}; __Secure-3PAPISID=${params.sapisid}; __Secure-3PSID=${params.tpsid}`,
+            Authorization: `SAPISIDHASH ${sapisidhash}`,
+            Origin: "https://www.youtube.com",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            key: apiKey,
+            context: {
+              client: {
+                clientName: "WEB",
+                clientVersion: clientVersion,
+              },
+            },
+            drmSystem: "DRM_SYSTEM_WIDEVINE",
+            videoId: params.videoId,
+            cpn: clientPlayerNonce,
+            sessionId: sessionId,
+            licenseRequest: arrayBufferToBase64(wvLicenseRequest),
+            drmParams: drmParams,
+          }),
+        }
+      );
+      if (!wvLicenseResp.ok) {
+        throw new Error(
+          `got error ${resp.status} for Widevine license response`
+        );
+      }
+      const wvLicenseRespData = await wvLicenseResp.json();
+      const wvLicenseResponse = base64ToArrayBuffer(
+        urlDecodeBase64(wvLicenseRespData.license)
+      );
+      log(`Returning license response to CDM...`);
+      keySession.update(new Uint8Array(wvLicenseResponse));
       break;
     default:
       throw new Error(`unexpected DRM scheme ${params.drmScheme}`);
