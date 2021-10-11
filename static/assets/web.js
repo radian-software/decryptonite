@@ -499,7 +499,7 @@ async function main(params, log) {
       if (!m3u8Resp.ok) {
         throw new Error(`got error ${m3u8Resp.status} for M3U8 response`);
       }
-      m3u8 = await m3u8Resp.text();
+      const m3u8 = await m3u8Resp.text();
       log(`Parsing M3U8 manifest...`);
       const parser = new m3u8Parser.Parser();
       parser.push(m3u8);
@@ -545,7 +545,7 @@ async function main(params, log) {
       );
       fpsKeySession.contentId = contentId;
       log(`Waiting for license request...`);
-      const licenseRequest = await new Promise((resolve) => {
+      const fpsLicenseRequest = await new Promise((resolve) => {
         fpsKeySession.addEventListener("webkitkeymessage", (event) => {
           resolve(event.message);
         });
