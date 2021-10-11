@@ -599,7 +599,8 @@ async function main(params, log) {
       console.log(playerConfig);
       const adaptiveFormat = _.sortBy(
         playerConfig.streamingData.adaptiveFormats.filter(
-          ({ width, height, bitrate }) => width && height && bitrate
+          ({ width, height, bitrate, mimeType }) =>
+            width && height && bitrate && mimeType.includes("video/webm")
         ),
         [({ width, height }) => width * height, "bitrate"]
       ).pop();
