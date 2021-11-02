@@ -640,7 +640,7 @@ async function main(params, log) {
       const durationSeconds = parseFloat(streamBaseParams.dur);
       const durationBytes = parseInt(streamBaseParams.clen);
       const bytesPerSecond = durationBytes / durationSeconds;
-      const bytesPerFrame = 50 * 1024; // 50kb frame for debugging
+      const bytesPerFrame = bytesPerSecond * 5; // 5s frame for debugging
       const numFrames = Math.ceil(durationBytes / bytesPerFrame);
       let rn = 1;
       let byteOffset = 0;
