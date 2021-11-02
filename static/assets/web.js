@@ -747,11 +747,11 @@ async function main(params, log) {
         );
       }
       const wvLicenseRespData = await wvLicenseResp.json();
-      const wvLicenseResponse = base64ToArrayBuffer(
+      const wvLicense = base64ToArrayBuffer(
         urlDecodeBase64(wvLicenseRespData.license)
       );
       log(`Returning license response to CDM...`);
-      wvKeySession.update(new Uint8Array(wvLicenseResponse));
+      wvKeySession.update(new Uint8Array(wvLicense));
       break;
     default:
       throw new Error(`unexpected DRM scheme ${params.drmScheme}`);
