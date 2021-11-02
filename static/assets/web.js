@@ -40,26 +40,26 @@ document.getElementById("form").addEventListener("submit", (event) => {
 
 const videoElt = document.getElementById("video");
 
-const obfuscated_qB = {
-  jh: function (a, b) {
+const obfuscated_fB = {
+  RP: function (a, b) {
+    a.splice(0, b);
+  },
+  Td: function (a) {
+    a.reverse();
+  },
+  kq: function (a, b) {
     var c = a[0];
     a[0] = a[b % a.length];
     a[b % a.length] = c;
   },
-  st: function (a) {
-    a.reverse();
-  },
-  NR: function (a, b) {
-    a.splice(0, b);
-  },
 };
 
-const obfuscated_yka = function (a) {
+const obfuscated_bla = function (a) {
   a = a.split("");
-  obfuscated_qB.jh(a, 66);
-  obfuscated_qB.st(a, 1);
-  obfuscated_qB.jh(a, 11);
-  obfuscated_qB.NR(a, 2);
+  obfuscated_fB.kq(a, 35);
+  obfuscated_fB.RP(a, 2);
+  obfuscated_fB.kq(a, 46);
+  obfuscated_fB.Td(a, 6);
   return a.join("");
 };
 
@@ -630,7 +630,7 @@ async function main(params, log) {
         alr: "yes",
         cpn: clientPlayerNonce,
         cver: ytConfig.INNERTUBE_CLIENT_VERSION,
-        sig: obfuscated_yka(signatureCipher.s),
+        sig: obfuscated_bla(signatureCipher.s),
       };
       delete streamBaseParams.beids;
       delete streamBaseParams.s;
@@ -640,7 +640,7 @@ async function main(params, log) {
       const durationSeconds = parseFloat(streamBaseParams.dur);
       const durationBytes = parseInt(streamBaseParams.clen);
       const bytesPerSecond = durationBytes / durationSeconds;
-      const bytesPerFrame = bytesPerSecond * 5; // 5s frame for debugging
+      const bytesPerFrame = Math.floor(bytesPerSecond * 5); // 5s frame for debugging
       const numFrames = Math.ceil(durationBytes / bytesPerFrame);
       let rn = 1;
       let byteOffset = 0;
