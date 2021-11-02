@@ -641,38 +641,20 @@ async function main(params, log) {
       delete streamBaseParams.sp;
       delete streamBaseParams.url;
       console.log(streamBaseParams);
-      const durationSeconds = parseFloat(streamBaseParams.dur);
-      const durationBytes = parseInt(streamBaseParams.clen);
-      const bytesPerSecond = durationBytes / durationSeconds;
-      const bytesPerFrame = Math.floor(bytesPerSecond * 5); // 5s frame for debugging
-      const numFrames = Math.ceil(durationBytes / bytesPerFrame);
-      let rn = 1;
-      let byteOffset = 0;
-      const proxiedFrameUrls = [];
-      for (let i = 0; i < numFrames; i++) {
-        const frameEnd = Math.min(byteOffset + bytesPerFrame, durationBytes);
-        const frameLen = frameEnd - byteOffset;
-        const frameParams = {
-          ...streamBaseParams,
-          range: `${byteOffset}-${frameEnd - 1}`,
-          rbuf: "0",
-          rn: `${rn}`,
-        };
-        const frameBaseUrl = scUrl.origin + scUrl.pathname;
-        const frameUrl = frameBaseUrl + "?" + formatQueryString(frameParams);
-        const proxiedFrameUrl = `${
-          document.location.origin
-        }/proxy?url=${encodeURIComponent(frameUrl)}`;
-        if (rn === 1) {
-          console.log(frameUrl);
-          console.log(proxiedFrameUrl);
-        }
-        rn += 1;
-        byteOffset += bytesPerFrame;
-        proxiedFrameUrls.push(proxiedFrameUrl);
-      }
+      // For proof of concept, use only a single frame spanning the
+      // entire video. Normally we would attach range, rbuf, and rn
+      // parameters to the URL, but those are actually optional and
+      // omitting them yields the entire video.
+      const frameParams = { ...streamBaseParams };
+      const frameBaseUrl = scUrl.origin + scUrl.pathname;
+      const frameUrl = frameBaseUrl + "?" + formatQueryString(frameParams);
+      const proxiedFrameUrl = `${
+        document.location.origin
+      }/proxy?url=${encodeURIComponent(frameUrl)}`;
+      console.log(frameUrl);
+      console.log(proxiedFrameUrl);
       log(`Initializing video element...`);
-      videoElt.src = proxiedFrameUrls[0];
+      videoElt.src = proxiedFrameUrl;
       log(`Waiting for encryption to be detected...`);
       const wvEncryptedEvent = await new Promise((resolve, reject) => {
         try {
