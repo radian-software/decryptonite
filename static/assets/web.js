@@ -634,7 +634,7 @@ async function main(params, log) {
         alr: "yes",
         cpn: clientPlayerNonce,
         cver: ytConfig.INNERTUBE_CLIENT_VERSION,
-        sig: obfuscated_bla(signatureCipher.s),
+        [signatureCipher.sp]: obfuscated_bla(signatureCipher.s),
       };
       delete streamBaseParams.beids;
       delete streamBaseParams.s;
