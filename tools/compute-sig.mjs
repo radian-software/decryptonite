@@ -71,10 +71,12 @@ const obfuscated_uy = function () {
   return b.join("");
 };
 
-console.log();
-console.log(process.argv[2]);
-console.log(parseQueryString(process.argv[2]));
-const signatureCipher = JSON.parse(parseQueryString(process.argv[2]));
+let rawQueryString = process.argv[2];
+if (rawQueryString.startsWith('"')) {
+  rawQueryString = JSON.parse(rawQueryString);
+}
+
+const signatureCipher = parseQueryString(rawQueryString);
 
 const INNERTUBE_CLIENT_VERSION = "2.20211102.01.00";
 
