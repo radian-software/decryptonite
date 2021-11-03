@@ -587,7 +587,7 @@ const drmInfo = {
     supportedSystems: ["macos:safari"],
   },
   widevine: {
-    supportedSystems: ["macos:chrome"],
+    supportedSystems: ["macos:chrome", "linux:chrome"],
   },
 };
 
