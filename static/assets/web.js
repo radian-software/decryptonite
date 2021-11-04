@@ -46,23 +46,23 @@ function quoteRegex(string) {
 }
 
 let bitTwiddleUtilTemplate = `
-  var XXX_alg = {
-    XXX_reverse: function (a) {
-      a.reverse();
-    },
-    XXX_splice: function (a, b) {
-      a.splice(0, b);
-    },
-    XXX_swap: function (a, b) {
-      var c = a[0];
-      a[0] = a[b % a.length];
-      a[b % a.length] = c;
-    },
-  };
+var XXX_alg = {
+  XXX_reverse: function (a) {
+    a.reverse()
+  },
+  XXX_splice: function (a, b) {
+    a.splice(0,b)
+  },
+  XXX_swap: function (a,b) {
+    var c = a[0];
+    a[0] = a[b % a.length];
+    a[b % a.length] = c
+  }
+}
 `;
 
 let bitTwiddleStepTemplate = `
-    XXX_alg.XXX_method(a, XXX_arg);
+XXX_alg.XXX_method(a, XXX_arg)
 `;
 
 function getRegexFromTemplate(template, params, flags) {
@@ -117,13 +117,14 @@ function getBitTwiddleSteps(baseJs) {
 }
 
 function twiddleBits(input, steps) {
+  input = input.split("");
   for (const step of steps) {
     switch (step.method) {
       case "reverse":
-        input = input.reverse();
+        input.reverse();
         break;
       case "splice":
-        input = input.splice(0, step.arg);
+        input.splice(0, step.arg);
         break;
       case "swap":
         const tmp = input[0];
@@ -134,7 +135,7 @@ function twiddleBits(input, steps) {
         throw new Error(`unknown bit twiddling step ${step.method}`);
     }
   }
-  return input;
+  return input.join("");
 }
 
 const obfuscated_ty = function (a) {
@@ -890,12 +891,15 @@ async function main(params, log) {
       const baseJs = await baseJsResp.text();
       const bitTwiddleSteps = getBitTwiddleSteps(baseJs);
       console.log(bitTwiddleSteps);
+      console.log(signatureCipher.s);
+      const twiddledSig = twiddleBits(signatureCipher.s, bitTwiddleSteps);
+      console.log(twiddledSig);
       const streamBaseParams = {
         ...streamProvidedParams,
         alr: "yes",
         cpn: clientPlayerNonce,
         cver: ytConfig.INNERTUBE_CLIENT_VERSION,
-        [signatureCipher.sp]: twiddleBits(signatureCipher.s, bitTwiddleSteps),
+        [signatureCipher.sp]: twiddledSig,
       };
       delete streamBaseParams.beids;
       delete streamBaseParams.s;
