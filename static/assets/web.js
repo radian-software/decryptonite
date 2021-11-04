@@ -40,28 +40,102 @@ document.getElementById("form").addEventListener("submit", (event) => {
 
 const videoElt = document.getElementById("video");
 
-const obfuscated_fB = {
-  RP: function (a, b) {
-    a.splice(0, b);
-  },
-  Td: function (a) {
-    a.reverse();
-  },
-  kq: function (a, b) {
-    var c = a[0];
-    a[0] = a[b % a.length];
-    a[b % a.length] = c;
-  },
-};
+// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_Expressions#escaping
+function quoteRegex(string) {
+  return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
-const obfuscated_bla = function (a) {
-  a = a.split("");
-  obfuscated_fB.kq(a, 35);
-  obfuscated_fB.RP(a, 2);
-  obfuscated_fB.kq(a, 46);
-  obfuscated_fB.Td(a, 6);
-  return a.join("");
-};
+let bitTwiddleUtilTemplate = `
+  var XXX_alg = {
+    XXX_reverse: function (a) {
+      a.reverse();
+    },
+    XXX_splice: function (a, b) {
+      a.splice(0, b);
+    },
+    XXX_swap: function (a, b) {
+      var c = a[0];
+      a[0] = a[b % a.length];
+      a[b % a.length] = c;
+    },
+  };
+`;
+
+let bitTwiddleStepTemplate = `
+    XXX_alg.XXX_method(a, XXX_arg);
+`;
+
+function getRegexFromTemplate(template, params, flags) {
+  return new RegExp(
+    quoteRegex(template)
+      .replaceAll(/\s+/g, `\\s*`)
+      .replaceAll(/XXX_([a-z]+)/g, (match, param) => {
+        const repl = params[param];
+        if (!repl) {
+          throw new Error(`no param for ${match} in regex template`);
+        }
+        if (repl instanceof RegExp) {
+          repl = repl.toString();
+        }
+        return repl;
+      }),
+    flags
+  );
+}
+
+function getBitTwiddleSteps(baseJs) {
+  const syms = baseJs.match(
+    getRegexFromTemplate(bitTwiddleUtilTemplate, {
+      alg: `(?<alg>[a-zA-Z0-9]+)`,
+      reverse: `(?<reverse>[a-zA-Z0-9]+)`,
+      splice: `(?<splice>[a-zA-Z0-9]+)`,
+      swap: `(?<swap>[a-zA-Z0-9]+)`,
+    })
+  ).groups;
+  const symsIndex = {
+    [syms.reverse]: "reverse",
+    [syms.splice]: "splice",
+    [syms.swap]: "swap",
+  };
+  const steps = [
+    ...baseJs.matchAll(
+      getRegexFromTemplate(
+        bitTwiddleStepTemplate,
+        {
+          alg: syms.alg,
+          method: `(?<method>${syms.reverse}|${syms.splice}|${syms.swap})`,
+          arg: `(?<arg>[0-9]+)`,
+        },
+        "g"
+      )
+    ),
+  ];
+  return steps.map((step) => ({
+    method: symsIndex[step.groups.method],
+    arg: parseInt(step.groups.arg),
+  }));
+}
+
+function twiddleBits(input, steps) {
+  for (const step of steps) {
+    switch (step.method) {
+      case "reverse":
+        input = input.reverse();
+        break;
+      case "splice":
+        input = input.splice(0, step.arg);
+        break;
+      case "swap":
+        const tmp = input[0];
+        input[0] = input[step.arg % input.length];
+        input[step.arg % input.length] = tmp;
+        break;
+      default:
+        throw new Error(`unknown bit twiddling step ${step.method}`);
+    }
+  }
+  return input;
+}
 
 const obfuscated_ty = function (a) {
   if (window.crypto && window.crypto.getRandomValues)
@@ -633,7 +707,11 @@ async function main(params, log) {
       /<body.*?<script.*?ytInitialPlayerResponse = (\{.*?\});.*?<\/script/
     )[1]
   );
-  const ytConfig = JSON.parse(html.match(/ytcfg\.set\((\{.*?\})\);/)[1]);
+  const ytConfigRaw = html.match(/ytcfg\.set\((\{.*?\})\);/)[1];
+  if (!ytConfigRaw) {
+    throw new Error(`unable to find ytConfig JSON in HTML response`);
+  }
+  const ytConfig = JSON.parse(ytConfigRaw);
   const clientVersion = ytConfig.INNERTUBE_CLIENT_VERSION;
   const apiKey = ytConfig.INNERTUBE_API_KEY;
   const drmParams = playerConfig.streamingData.drmParams;
@@ -796,12 +874,28 @@ async function main(params, log) {
         (c) => c.charCodeAt(0)
       );
       console.log(widevineCert);
+      log(`Fetching player JavaScript...`);
+      const baseJsUrl = html.match(/"([^"]+\/base\.js)"/)[1];
+      if (!baseJsUrl) {
+        throw new Error(`unable to find base.js URL in HTML response`);
+      }
+      const baseJsResp = await proxyFetch(
+        `https://www.youtube.com` + baseJsUrl
+      );
+      if (!baseJsResp.ok) {
+        throw new Error(
+          `got error ${baseJsResp.status} for player JavaScript response`
+        );
+      }
+      const baseJs = await baseJsResp.text();
+      const bitTwiddleSteps = getBitTwiddleSteps(baseJs);
+      console.log(bitTwiddleSteps);
       const streamBaseParams = {
         ...streamProvidedParams,
         alr: "yes",
         cpn: clientPlayerNonce,
         cver: ytConfig.INNERTUBE_CLIENT_VERSION,
-        [signatureCipher.sp]: obfuscated_bla(signatureCipher.s),
+        [signatureCipher.sp]: twiddleBits(signatureCipher.s, bitTwiddleSteps),
       };
       delete streamBaseParams.beids;
       delete streamBaseParams.s;
