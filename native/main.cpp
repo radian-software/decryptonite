@@ -1,3 +1,5 @@
+#include "content_decryption_module.h"
+
 #include <iostream>
 
 int main()
