@@ -164,44 +164,30 @@ function getThrottlingHashCode(baseJs) {
     .replace(/^[^=]+=/s, "");
 }
 
-const obfuscated_ty = function (a) {
-  if (window.crypto && window.crypto.getRandomValues)
-    try {
-      var b = Array(a),
-        c = new Uint8Array(a);
-      window.crypto.getRandomValues(c);
-      for (var d = 0; d < b.length; d++) b[d] = c[d];
-      return b;
-    } catch (f) {}
-  b = Array(a);
-  for (c = 0; c < a; c++) {
-    d = Date.now();
-    for (var e = 0; e < d % 23; e++) b[c] = Math.random();
-    b[c] = Math.floor(256 * Math.random());
+function getRandomBytes(len) {
+  const arr = Array(len);
+  const tmpArr = new Uint8Array(len);
+  crypto.getRandomValues(tmpArr);
+  for (let i = 0; i < len; i++) {
+    arr[i] = tmpArr[i];
   }
-  if (sy)
-    for (c = 1, d = 0; d < sy.length; d++)
-      (b[c % a] = b[c % a] ^ (b[(c - 1) % a] / 4) ^ sy.charCodeAt(d)), c++;
-  return b;
-};
+  return arr;
+}
 
-const obfuscated_uy = function () {
-  for (var a = obfuscated_ty(16), b = [], c = 0; c < a.length; c++)
-    b.push(
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".charAt(
-        a[c] & 63
-      )
-    );
-  return b.join("");
-};
+const base64chars =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-const obfuscated_vy = function () {
-  return Array.prototype.map
-    .call(obfuscated_ty(16), function (a) {
-      return (a & 15).toString(16);
-    })
+function getRandomBase64(len) {
+  return getRandomBytes(len)
+    .map((byte) => base64chars.charAt(byte & 63))
     .join("");
-};
+}
+
+function getRandomHex(len) {
+  return getRandomBytes(len)
+    .map((byte) => (byte & 15).toString(16))
+    .join("");
+}
 
 const obfuscated_nba = function () {
   function a() {
@@ -577,9 +563,9 @@ async function main(params, log) {
   const apiKey = ytConfig.INNERTUBE_API_KEY;
   const drmParams = playerConfig.streamingData.drmParams;
   const sapisidhash = obfuscated_oba(`https://www.youtube.com`, params.sapisid);
-  const clientPlayerNonce = obfuscated_uy();
+  const clientPlayerNonce = getRandomBase64(16);
   const sessionId =
-    playerConfig.heartbeatParams.drmSessionId || obfuscated_vy();
+    playerConfig.heartbeatParams.drmSessionId || getRandomHex(16);
   switch (params.drmScheme) {
     case "fairplay":
       const hlsFormat = _.maxBy(
