@@ -2,7 +2,7 @@
 all: decryptonite
 
 decryptonite: main.cpp content_decryption_module.h content_decryption_module_export.h libwidevinecdm.so
-	clang++ -stdlib=libc++ main.cpp -L. -lwidevinecdm -o decryptonite
+	clang++ -stdlib=libc++ main.cpp -L. -lwidevinecdm -lpthread -o decryptonite
 
 libwidevinecdm.so:
 	./get-widevine.bash
@@ -14,3 +14,6 @@ clean:
 .PHONY: compile_commands.json
 compile_commands.json: clean
 	bear -- make all
+
+run: decryptonite
+	LD_LIBRARY_PATH=. ./decryptonite

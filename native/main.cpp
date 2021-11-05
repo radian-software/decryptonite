@@ -71,7 +71,6 @@ private:
 
 class CdmHost : public cdm::Host_11 {
 private:
-private
   cdm::ContentDecryptionModule_11 *cdm;
 
 public:
@@ -174,9 +173,10 @@ int main() {
   InitializeCdmModule_4();
   std::string keySystem = "com.widevine.alpha";
   CdmHost cdmHost;
-  const cdm::ContentDecryptionModule_11 cdm = CreateCdmInstance(
-      4, keySystem.data(), keySystem.size(), get_cdm_host, &cdmHost);
-  cdmHost.set_cdm(&cdm);
-  std::cout << "Success!\n" << std::endl;
+  cdm::ContentDecryptionModule_11 *cdm =
+      (cdm::ContentDecryptionModule_11 *)CreateCdmInstance(
+          4, keySystem.data(), keySystem.size(), get_cdm_host, &cdmHost);
+  cdmHost.set_cdm(cdm);
+  std::cout << "Success!" << std::endl;
   return 0;
 }
