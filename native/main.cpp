@@ -192,19 +192,19 @@ int main(int argc, char *argv[]) {
     InitializeCdmModule_4();
     std::string keySystem = "com.widevine.alpha";
     CdmHost cdmHost;
-    std::cerr << "decryptonite: initializing CDM..." << std::endl;
+    std::cerr << "decryptonite: Initializing CDM..." << std::endl;
     cdm::ContentDecryptionModule_11 *cdm =
         (cdm::ContentDecryptionModule_11 *)CreateCdmInstance(
             4, keySystem.data(), keySystem.size(), get_cdm_host, &cdmHost);
     cdmHost.set_cdm(cdm);
-    std::cerr << "decryptonite: setting up JavaScript lib..." << std::endl;
+    std::cerr << "decryptonite: Setting up JavaScript lib..." << std::endl;
     fs::path project_root = fs::canonical(argv[0]).parent_path().parent_path();
     std::vector<std::string> node_argv{"node", "lib/stdio.js"};
     fs::path old_workdir = fs::current_path();
     fs::current_path(project_root);
-    redi::pstream stdio{node_argv[0], node_argv,
-                        redi::pstream::pstdin | redi::pstream::pstdout};
-    std::string init_stream = get_line(stdio, "initStream: ");
+    redi::pstream proc{node_argv[0], node_argv,
+                       redi::pstreams::pstdin | redi::pstreams::pstdout};
+    std::string init_stream = get_line(proc.out(), "initStream: ");
     fs::current_path(old_workdir);
     std::cerr << "decryptonite: Success!" << std::endl;
     return 0;
