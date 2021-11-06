@@ -2,7 +2,7 @@
 all: decryptonite
 
 decryptonite: main.cpp content_decryption_module.h content_decryption_module_export.h libwidevinecdm.so
-	clang++ -stdlib=libc++ main.cpp -L. -lwidevinecdm -lpthread -o decryptonite
+	clang++ -stdlib=libc++ -std=c++17 main.cpp -L. -lwidevinecdm -lpthread -o decryptonite
 
 libwidevinecdm.so:
 	./get-widevine.bash

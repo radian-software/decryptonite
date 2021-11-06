@@ -4,9 +4,15 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <future>
 #include <iostream>
+#include <string>
 #include <vector>
+
+#include <pstreams/pstream.h>
+
+namespace fs = std::filesystem;
 
 // https://stackoverflow.com/a/14665230
 class later {
@@ -169,14 +175,41 @@ void *get_cdm_host(int host_interface_version, void *user_data) {
   return user_data;
 }
 
-int main() {
-  InitializeCdmModule_4();
-  std::string keySystem = "com.widevine.alpha";
-  CdmHost cdmHost;
-  cdm::ContentDecryptionModule_11 *cdm =
-      (cdm::ContentDecryptionModule_11 *)CreateCdmInstance(
-          4, keySystem.data(), keySystem.size(), get_cdm_host, &cdmHost);
-  cdmHost.set_cdm(cdm);
-  std::cout << "Success!" << std::endl;
-  return 0;
+std::string get_line(std::iostream &stream, std::string prefix) {
+  std::string line;
+  std::getline(stream, line);
+  if (stream.failbit) {
+    throw std::runtime_error{"failed to read from stream"};
+  }
+  if (line.rfind(prefix, 0) != 0) {
+    throw std::runtime_error{"line did not start with expected prefix"};
+  }
+  return line.substr(prefix.length());
+}
+
+int main(int argc, char *argv[]) {
+  try {
+    InitializeCdmModule_4();
+    std::string keySystem = "com.widevine.alpha";
+    CdmHost cdmHost;
+    std::cerr << "decryptonite: initializing CDM..." << std::endl;
+    cdm::ContentDecryptionModule_11 *cdm =
+        (cdm::ContentDecryptionModule_11 *)CreateCdmInstance(
+            4, keySystem.data(), keySystem.size(), get_cdm_host, &cdmHost);
+    cdmHost.set_cdm(cdm);
+    std::cerr << "decryptonite: setting up JavaScript lib..." << std::endl;
+    fs::path project_root = fs::canonical(argv[0]).parent_path().parent_path();
+    std::vector<std::string> node_argv{"node", "lib/stdio.js"};
+    fs::path old_workdir = fs::current_path();
+    fs::current_path(project_root);
+    redi::pstream stdio{node_argv[0], node_argv,
+                        redi::pstream::pstdin | redi::pstream::pstdout};
+    std::string init_stream = get_line(stdio, "initStream: ");
+    fs::current_path(old_workdir);
+    std::cerr << "decryptonite: Success!" << std::endl;
+    return 0;
+  } catch (std::runtime_error &e) {
+    std::cerr << "fatal: " << e.what() << std::endl;
+    std::abort();
+  }
 }
